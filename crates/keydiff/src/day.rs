@@ -1,7 +1,7 @@
 //! Turning a column into days.
 
 use arrow::array::{Array, ArrayRef, AsArray, Date32Array};
-use arrow::compute::{CastOptions, cast, cast_with_options};
+use arrow::compute::{CastOptions, cast_with_options};
 use arrow::datatypes::{DataType, Date32Type};
 use chrono::NaiveDate;
 
@@ -23,7 +23,7 @@ pub(crate) fn days(array: &ArrayRef, column: &str) -> Result<Date32Array, Keydif
             Ok(dates.as_primitive::<Date32Type>().clone())
         }
         DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View => {
-            let text = cast(array, &DataType::Utf8)?;
+            let text = crate::key::to_utf8(array)?;
             text.as_string::<i32>()
                 .iter()
                 .map(|value| match value {

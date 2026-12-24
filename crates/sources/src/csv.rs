@@ -409,6 +409,10 @@ pub(crate) fn keeps_digits(number: &str) -> bool {
     if length == 0 {
         return true;
     }
+    if length > 64 {
+        // More digits than any type here holds.
+        return false;
+    }
     let Some(float) = number
         .parse()
         .ok()
@@ -420,7 +424,7 @@ pub(crate) fn keeps_digits(number: &str) -> bool {
     let mut text = [0; 64];
     let mut left = &mut text[..];
     if write!(left, "{:.*e}", length - 1, float).is_err() {
-        // More digits than any type here holds.
+        // Also too many, with the point and the exponent.
         return false;
     }
     let unused = left.len();
@@ -630,6 +634,17 @@ mod tests {
         ] {
             assert_eq!(kind(values), expected, "{values:?}");
         }
+    }
+
+    #[test]
+    fn a_number_can_have_any_number_of_digits() {
+        for digits in [30, 59, 64, 65, 80_000] {
+            assert!(
+                !keeps_digits(&format!("1.{}", "7".repeat(digits))),
+                "{digits}"
+            );
+        }
+        assert!(keeps_digits(&format!("1.5{}", "0".repeat(80_000))));
     }
 
     #[test]

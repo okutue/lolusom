@@ -10,7 +10,7 @@ use arrow::datatypes::{DataType, Date32Type, Decimal128Type, DecimalType, Float6
 use arrow::error::ArrowError;
 use chrono::NaiveDate;
 
-use crate::days::{Counts, Day, Days, Sum, Total};
+use crate::days::{Counts, Day, Days, Sum, Total, add_day};
 use crate::{BatchReader, SourceError};
 
 /// Counts the rows per day, and adds up the columns `totals`.
@@ -79,8 +79,7 @@ pub(crate) fn count(
     }
     let mut counts = Counts::new();
     for (day, at) in places {
-        let day = day.and_then(Date32Type::to_naive_date_opt);
-        counts.insert(day, found[at].finish());
+        add_day(&mut counts, day, found[at].finish());
     }
     Ok(counts)
 }
@@ -148,6 +147,7 @@ impl Found {
         Day {
             rows: self.rows,
             totals: self.totals.iter().map(total).collect(),
+            is_far: false,
         }
     }
 }
@@ -259,6 +259,9 @@ struct Only {
 
 impl Only {
     fn wanted(&self, batch: &RecordBatch) -> Result<RecordBatch, ArrowError> {
+        if self.days.all {
+            return Ok(batch.clone());
+        }
         let is_wanted = |day: Option<i32>| match day {
             None => self.days.undated,
             Some(day) => {
@@ -350,7 +353,11 @@ mod tests {
         let is = |day: Option<NaiveDate>, rows, sums: [(Sum, i64); 3]| {
             let totals = sums.map(|(sum, filled)| Total { sum, filled }).into();
             assert!(
-                counts[&day].is_same(&Day { rows, totals }),
+                counts[&day].is_same(&Day {
+                    rows,
+                    totals,
+                    is_far: false
+                }),
                 "{:?}",
                 counts[&day]
             );
@@ -427,6 +434,7 @@ mod tests {
                 date: "d".into(),
                 ranges: ranges.iter().map(|(a, b)| (day(*a), day(*b))).collect(),
                 undated,
+                all: false,
             };
             let only = wanted
                 .of(reader(vec![("n", numbers), ("d", dates)]))

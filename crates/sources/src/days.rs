@@ -61,6 +61,23 @@ pub(crate) struct Day {
     pub(crate) rows: i64,
     /// One for each column to add up.
     pub(crate) totals: Vec<Total>,
+    /// Some of these rows have a day, but not one that our calendar has, such as PostgreSQL's
+    /// infinity.
+    pub(crate) is_far: bool,
+}
+
+/// Adds what was found on a day. All days that are not in our calendar go with the rows that have
+/// no day, and then there is no telling what they add up to.
+pub(crate) fn add_day(counts: &mut Counts, number: Option<i32>, mut found: Day) {
+    let day = number.and_then(Date32Type::to_naive_date_opt);
+    found.is_far = number.is_some() && day.is_none();
+    (counts.entry(day))
+        .and_modify(|seen| {
+            seen.rows += found.rows;
+            seen.is_far |= found.is_far;
+            seen.totals.iter_mut().for_each(|t| t.sum = Sum::Unknown);
+        })
+        .or_insert(found);
 }
 
 #[derive(Debug, Clone)]
@@ -261,6 +278,7 @@ fn count_in_database(
                 .map(|&rows| Day {
                     rows,
                     totals: Vec::with_capacity(totals.len()),
+                    is_far: false,
                 })
                 .collect();
             for i in 0..totals.len() {
@@ -272,15 +290,7 @@ fn count_in_database(
                 }
             }
             for (day, found) in days.as_primitive::<Date32Type>().iter().zip(found) {
-                let day = day.and_then(Date32Type::to_naive_date_opt);
-                // Twice the same day happens for dates that ours cannot hold, such as PostgreSQL's
-                // infinity. Then there is no telling.
-                (counts.entry(day))
-                    .and_modify(|seen| {
-                        seen.rows += found.rows;
-                        seen.totals.iter_mut().for_each(|t| t.sum = Sum::Unknown);
-                    })
-                    .or_insert(found);
+                add_day(&mut counts, day, found);
             }
         }
         let sql = query.sql.to_string();
@@ -323,6 +333,8 @@ pub struct Days {
     pub(crate) ranges: Vec<(NaiveDate, NaiveDate)>,
     /// Also the rows without a date.
     pub(crate) undated: bool,
+    /// All rows, whatever their date.
+    pub(crate) all: bool,
 }
 
 impl Days {
@@ -348,6 +360,20 @@ fn plan(date: &str, ours: &Counts, theirs: &Counts) -> Plan {
         })
         .collect();
     let undated = days.remove(&None);
+    let is_far = |counts: &Counts| counts.get(&None).is_some_and(|day| day.is_far);
+    if undated == Some(true) && (is_far(ours) || is_far(theirs)) {
+        // No query can ask for these days on every database, so read everything.
+        return Plan {
+            equal_days: 0,
+            equal_rows: 0,
+            wanted: Days {
+                date: date.to_string(),
+                ranges: Vec::new(),
+                undated: true,
+                all: true,
+            },
+        };
+    }
 
     let mut ranges: Vec<(NaiveDate, NaiveDate)> = Vec::new();
     let mut last_was_read = false;
@@ -382,12 +408,16 @@ fn plan(date: &str, ours: &Counts, theirs: &Counts) -> Plan {
             date: date.to_string(),
             ranges,
             undated: undated == Some(true),
+            all: false,
         },
     }
 }
 
 /// The query for only these days. `day` is the day of a row, in SQL.
 fn only_query(sql: &str, day: &str, days: &Days) -> String {
+    if days.all {
+        return format!("SELECT * FROM {}", inner(sql));
+    }
     let mut wanted: Vec<String> = (days.ranges)
         .iter()
         .map(|(a, b)| format!("{day} BETWEEN CAST('{a}' AS date) AND CAST('{b}' AS date)"))
@@ -446,7 +476,11 @@ mod tests {
 
     fn rows(rows: i64) -> Day {
         let totals = Vec::new();
-        Day { rows, totals }
+        Day {
+            rows,
+            totals,
+            is_far: false,
+        }
     }
 
     #[test]
@@ -483,6 +517,7 @@ mod tests {
                 sum: Sum::exact(sum),
                 filled,
             }],
+            is_far: false,
         };
         assert!(day("5.0", 9).is_same(&day("5", 9)));
         assert!(!day("5", 9).is_same(&day("6", 9)));
@@ -559,6 +594,29 @@ mod tests {
             (wanted(&other).as_str(), other.equal_days),
             ("\"d\" IS NULL", 0)
         );
+    }
+
+    #[test]
+    fn days_outside_the_calendar_are_not_passed_over() {
+        let sides = |far: i64, none: i64| {
+            let mut counts = counts(&[("2026-01-01", 5)]);
+            for (number, n) in [(Some(i32::MAX), far), (Some(i32::MIN), far), (None, none)] {
+                if n > 0 {
+                    add_day(&mut counts, number, rows(n));
+                }
+            }
+            counts
+        };
+        // Whichever side has them, everything is read.
+        for (ours, theirs) in [(sides(0, 0), sides(3, 0)), (sides(3, 4), sides(0, 4))] {
+            let plan = plan("d", &ours, &theirs);
+            assert!(plan.wanted.all);
+            assert_eq!((plan.equal_days, plan.equal_rows), (0, 0));
+            let query = only_query("a", "", &plan.wanted);
+            assert_eq!(query, format!("SELECT * FROM {}", inner("a")));
+        }
+        let same = plan("d", &sides(3, 4), &sides(3, 4));
+        assert_eq!((same.equal_days, same.equal_rows), (2, 15));
     }
 
     #[test]

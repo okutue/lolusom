@@ -267,7 +267,8 @@ impl Api {
                     .map(|cursor| self.url_with(Some((param, &cursor)))),
                 Paging::Page(_) | Paging::Offset(_) if found == 0 || complete => None,
                 Paging::Page(param) => {
-                    number += 1;
+                    let last = || at("there is no page number after this".to_string());
+                    number = number.checked_add(1).ok_or_else(last)?;
                     Some(self.url_with(Some((param, &number.to_string()))))
                 }
                 Paging::Offset(param) => {

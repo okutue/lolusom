@@ -836,7 +836,7 @@ fn short(value: &str) -> String {
     }
 }
 
-/// Prints rows under a header, each column padded to its widest cell.
+/// Prints rows under a header, each column padded to its widest cell, up to 200 characters.
 fn print_table<const N: usize>(header: &[&str; N], rows: &[[String; N]]) {
     let mut widths = header.map(|h| h.chars().count());
     let rows: Vec<_> = rows
@@ -845,14 +845,17 @@ fn print_table<const N: usize>(header: &[&str; N], rows: &[[String; N]]) {
         .collect();
     for row in &rows {
         for (width, cell) in widths.iter_mut().zip(row) {
-            *width = (*width).max(cell.chars().count());
+            *width = (*width).max(cell.chars().count().min(200));
         }
     }
     let line = |cells: Vec<&str>| {
         let padded: Vec<String> = cells
             .iter()
             .zip(widths)
-            .map(|(cell, width)| format!("{cell:<width$}"))
+            // Not with `{cell:<width$}`, which stops the program at a width above 65535.
+            .map(|(cell, width)| {
+                cell.to_string() + &" ".repeat(width.saturating_sub(cell.chars().count()))
+            })
             .collect();
         println!("{}", padded.join("  ").trim_end());
     };

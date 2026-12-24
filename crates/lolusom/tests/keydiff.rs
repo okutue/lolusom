@@ -343,3 +343,20 @@ fn secrets_and_commands_are_not_printed() {
         "{text}"
     );
 }
+
+#[test]
+fn a_table_with_a_very_long_cell_is_printed() {
+    let out = out_dir("long");
+    std::fs::create_dir_all(&out).unwrap();
+    let (file, name) = (out.join("long.csv"), "x".repeat(70_000));
+    std::fs::write(&file, format!("id,{name}\n1,2\n")).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_lolusom"))
+        .arg("profile")
+        .arg(&file)
+        .output()
+        .unwrap();
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{error}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains(&name));
+    std::fs::remove_dir_all(&out).unwrap();
+}

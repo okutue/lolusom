@@ -12,6 +12,20 @@ use lolusom_text::{needs_own_text, texts};
 /// Above this, no other type holds whole numbers, and all digits would be a long text.
 const LARGEST_WHOLE: f64 = 18_446_744_073_709_551_616.0; // 2^64
 
+/// A cast to text with 32-bit places. For a part of a long text, the cast of Arrow looks at the place
+/// in the whole, and says that it is too large.
+pub(crate) fn to_utf8(array: &ArrayRef) -> Result<ArrayRef, ArrowError> {
+    if let Some(text) = array.as_string_opt::<i64>() {
+        let places = text.value_offsets();
+        let (start, end) = (places[0], places[places.len() - 1]);
+        let most = i64::from(i32::MAX);
+        if end > most && end - start <= most {
+            return Ok(Arc::new(text.iter().collect::<StringArray>()));
+        }
+    }
+    cast(array, &DataType::Utf8)
+}
+
 /// The values of a column as text.
 ///
 /// Whole numbers in a floating-point column lose their `.0`, so `1.0` becomes `1`. pandas
@@ -30,7 +44,7 @@ pub(crate) fn text(array: &ArrayRef) -> Result<ArrayRef, ArrowError> {
         return text(&cast(array, values)?);
     }
     if needs_own_text(array.data_type()) {
-        return Ok(Arc::new(texts(array, true)?));
+        return cast(&texts(array, true)?, &DataType::Utf8);
     }
     if let DataType::Timestamp(unit, Some(_)) = array.data_type() {
         // Arrow stores a time with a zone as UTC already, so this only drops the zone.
@@ -38,7 +52,7 @@ pub(crate) fn text(array: &ArrayRef) -> Result<ArrayRef, ArrowError> {
     }
     let none = || new_null_array(&DataType::Utf8, array.len());
     // One time without a text can fail them all.
-    let mut text = match cast(array, &DataType::Utf8) {
+    let mut text = match to_utf8(array) {
         Err(_) if array.data_type().is_temporal() => none(),
         text => text?,
     };

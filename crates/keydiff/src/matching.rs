@@ -442,11 +442,7 @@ impl Tally {
         self.undated.keys += other.undated.keys;
         self.undated.one_side += other.undated.one_side;
         for (day, counts) in other.by_day {
-            let total = self.by_day.entry(day).or_default();
-            total.only_source += counts.only_source;
-            total.only_target += counts.only_target;
-            total.both += counts.both;
-            total.changed += counts.changed;
+            self.by_day.entry(day).or_default().add(&counts);
         }
         // Never shorter: a thread that came too late for any group has none.
         let columns = self.changed_in.len().max(other.changed_in.len());
@@ -481,8 +477,14 @@ impl Tally {
         });
         let mut by_day = Vec::new();
         if source.date_column.is_some() || target.date_column.is_some() {
-            let undated = self.by_day.remove(&NO_DAY);
-            by_day.extend(self.by_day.into_iter().map(|(day, n)| (date(day), n)));
+            // A day that the calendar does not have, such as that of an `infinity`, is no day.
+            let mut undated: Option<DayCounts> = None;
+            for (day, counts) in self.by_day {
+                match date(day) {
+                    Some(day) => by_day.push((Some(day), counts)),
+                    None => undated.get_or_insert_default().add(&counts),
+                }
+            }
             by_day.extend(undated.map(|counts| (None, counts)));
         }
 

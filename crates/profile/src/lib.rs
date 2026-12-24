@@ -988,6 +988,29 @@ mod tests {
     }
 
     #[test]
+    fn a_text_column_can_start_with_only_nulls() {
+        let n = 50_000usize;
+        let names: ArrayRef = Arc::new(StringArray::from_iter_values(
+            (0..n).map(|i| format!("k{}", i * 48_271 % n)),
+        ));
+        let none = arrow::array::new_null_array(&DataType::Utf8, n);
+        // With the number of rows, there is a forecast of how many values are still to come.
+        let options = Options {
+            exact_limit: 1_000,
+            unique_limit: 80_000,
+            rows: Some(2 * n as u64),
+            ..Options::default()
+        };
+        for order in [[&none, &names], [&names, &none]] {
+            let batches = order.map(|array| vec![("name", array.clone())]);
+            let profile = profile(reader(batches.to_vec()), &options).unwrap();
+            let name = &profile.columns[0];
+            assert_eq!((name.nulls, name.distinct), (n as u64, n as u64));
+            assert_eq!(name.unique(), Some(true));
+        }
+    }
+
+    #[test]
     fn an_error_while_reading_ends_the_profile() {
         let batch = RecordBatch::try_from_iter([("id", ints(&[Some(1)]))]).unwrap();
         let schema = batch.schema();

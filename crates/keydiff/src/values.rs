@@ -324,8 +324,7 @@ impl Kind {
             return self.text(&cast(array, values)?);
         }
         if is_text(array.data_type()) {
-            let text = cast(array, &DataType::Utf8)?;
-            return self.read(&text);
+            return self.read(&key::to_utf8(array)?);
         }
         match self {
             Kind::Number { single, whole, .. } => numbers(array, single, whole),

@@ -23,6 +23,7 @@ use std::hash::BuildHasher;
 
 use crate::column::{for_each_text, plain_number};
 use crate::ordered::{Ordered, Place, are_apart, place_of_text};
+use crate::pipeline::ROWS;
 
 const GROUPS: usize = 256;
 /// Fingerprints in a full block.
@@ -272,7 +273,10 @@ fn check<P: Print>(reader: impl RecordBatchReader, budget: usize) -> Result<KeyC
             match batch {
                 Ok(batch) => {
                     rows += batch.num_rows() as u64;
-                    if sender.send(batch).is_err() {
+                    let starts = (0..batch.num_rows()).step_by(ROWS);
+                    let mut parts =
+                        starts.map(|start| batch.slice(start, ROWS.min(batch.num_rows() - start)));
+                    if parts.any(|part| sender.send(part).is_err()) {
                         break;
                     }
                 }

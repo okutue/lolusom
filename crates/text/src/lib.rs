@@ -7,9 +7,7 @@ use std::fmt::Write;
 use std::ops::Range;
 use std::sync::Arc;
 
-use arrow::array::{
-    Array, ArrayRef, AsArray, LargeStringArray, LargeStringBuilder, StringArray, make_array,
-};
+use arrow::array::{Array, ArrayRef, AsArray, LargeStringArray, LargeStringBuilder, make_array};
 use arrow::compute::cast;
 use arrow::datatypes::{DataType, Float64Type};
 use arrow::error::ArrowError;
@@ -40,10 +38,8 @@ fn is_list(data_type: &DataType) -> bool {
 ///
 /// With `same_numbers`, equal numbers in lists and structs have the same text, whatever their
 /// type: `1`, `1.0` and `1.00` are all `1`.
-pub fn texts(array: &dyn Array, same_numbers: bool) -> Result<StringArray, ArrowError> {
-    let array = make_array(array.to_data());
-    let texts = write(&array, same_numbers)?;
-    Ok(texts.iter().collect())
+pub fn texts(array: &dyn Array, same_numbers: bool) -> Result<LargeStringArray, ArrowError> {
+    write(&make_array(array.to_data()), same_numbers)
 }
 
 /// The text of each value, from the inside out: first that of all values in lists, and then that
@@ -170,8 +166,10 @@ fn write(array: &ArrayRef, same_numbers: bool) -> Result<LargeStringArray, Arrow
 fn each(array: &ArrayRef, mut push: impl FnMut(usize, &mut String)) -> LargeStringArray {
     let mut builder = LargeStringBuilder::new();
     let mut text = String::new();
+    // A union, and a column of only nulls, do not say themselves which values are null.
+    let nulls = array.logical_nulls();
     for i in 0..array.len() {
-        if array.is_null(i) {
+        if nulls.as_ref().is_some_and(|nulls| nulls.is_null(i)) {
             builder.append_null();
             continue;
         }
@@ -244,9 +242,12 @@ fn write_bytes(bytes: &[u8], out: &mut String) {
 
 #[cfg(test)]
 mod tests {
-    use arrow::array::{BinaryArray, FixedSizeBinaryArray, Float64Array, ListArray, StructArray};
+    use arrow::array::{
+        BinaryArray, FixedSizeBinaryArray, Float64Array, Int64Array, ListArray, NullArray,
+        StringArray, StructArray, UnionArray,
+    };
     use arrow::buffer::OffsetBuffer;
-    use arrow::datatypes::Field;
+    use arrow::datatypes::{Field, UnionFields};
 
     use super::*;
 
@@ -277,6 +278,19 @@ mod tests {
         assert_eq!(all(&BinaryArray::from_iter(values), false), expected);
         let fixed = FixedSizeBinaryArray::try_from_iter([b"\xffa", b"ab"].into_iter()).unwrap();
         assert_eq!(all(&fixed, false)[0].as_deref(), Some("0xff61"));
+    }
+
+    #[test]
+    fn a_type_without_a_mask_has_nulls_too() {
+        let only_nulls = list(Arc::new(NullArray::new(3)), &[0, 1, 2]);
+        let expected = ["[]", "[null]", "[null, null]"].map(|text| Some(text.to_string()));
+        assert_eq!(all(&only_nulls, false), expected);
+
+        let numbers: ArrayRef = Arc::new(Int64Array::from(vec![None, Some(1)]));
+        let field = Arc::new(Field::new("n", DataType::Int64, true));
+        let fields = UnionFields::try_new([0], [field]).unwrap();
+        let union = UnionArray::try_new(fields, vec![0, 0].into(), None, vec![numbers]).unwrap();
+        assert_eq!(all(&union, false), [None, Some("{n=1}".to_string())]);
     }
 
     #[test]

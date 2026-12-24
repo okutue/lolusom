@@ -27,7 +27,7 @@ const MOST_BYTES: usize = 64 << 20;
 pub const PARTS: usize = 4;
 
 /// Rows to hand over at once. Larger batches, such as a whole table from pandas, are cut up.
-const ROWS: usize = 8192;
+pub const ROWS: usize = 8192;
 
 struct Queue {
     state: Mutex<State>,

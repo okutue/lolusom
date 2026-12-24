@@ -143,6 +143,9 @@ pub(crate) enum Keep<'a> {
     ValuesOf(&'a HashSet<u64>),
 }
 
+/// Rows looked at in one go. The text of a large batch from Python may not fit in one array.
+const ROWS: usize = 8192;
+
 pub(crate) fn collect(
     reader: impl RecordBatchReader,
     columns: &Columns,
@@ -168,55 +171,59 @@ pub(crate) fn collect(
     let mut empty_on: BTreeMap<i32, usize> = BTreeMap::new();
     let mut key = Vec::new();
     let mut record = Vec::new();
-    for batch in reader {
-        let batch = batch?;
-        rows += batch.num_rows();
+    for whole in reader {
+        let whole = whole?;
+        // An empty batch is looked at too: a column can have a wrong type.
+        for start in (0..whole.num_rows().max(1)).step_by(ROWS) {
+            let batch = whole.slice(start, ROWS.min(whole.num_rows() - start));
+            rows += batch.num_rows();
 
-        let arrays = key_indexes
-            .iter()
-            .map(|&i| key::id(batch.column(i)))
-            .collect::<Result<Vec<_>, _>>()?;
-        let parts: Vec<_> = arrays.iter().map(|a| a.as_string::<i32>()).collect();
-        let days = date_index
-            .map(|i| day::days(batch.column(i), schema.field(i).name()))
-            .transpose()?;
-        let read = values
-            .iter()
-            .zip(&value_indexes)
-            .map(|(column, &i)| column.read(batch.column(i)))
-            .collect::<Result<Vec<_>, _>>()?;
-
-        for row in 0..batch.num_rows() {
-            let day = match &days {
-                Some(days) if days.is_valid(row) => days.value(row),
-                _ => NO_DAY,
-            };
-            // One missing part makes the whole key unusable, as in a SQL join.
-            if parts
+            let arrays = key_indexes
                 .iter()
-                .any(|p| p.is_null(row) || p.value(row).is_empty())
-            {
-                empty += 1;
-                *empty_on.entry(day).or_default() += 1;
-                continue;
+                .map(|&i| key::id(batch.column(i)))
+                .collect::<Result<Vec<_>, _>>()?;
+            let parts: Vec<_> = arrays.iter().map(|a| a.as_string::<i32>()).collect();
+            let days = date_index
+                .map(|i| day::days(batch.column(i), schema.field(i).name()))
+                .transpose()?;
+            let read = values
+                .iter()
+                .zip(&value_indexes)
+                .map(|(column, &i)| column.read(batch.column(i)))
+                .collect::<Result<Vec<_>, _>>()?;
+
+            for row in 0..batch.num_rows() {
+                let day = match &days {
+                    Some(days) if days.is_valid(row) => days.value(row),
+                    _ => NO_DAY,
+                };
+                // One missing part makes the whole key unusable, as in a SQL join.
+                if parts
+                    .iter()
+                    .any(|p| p.is_null(row) || p.value(row).is_empty())
+                {
+                    empty += 1;
+                    *empty_on.entry(day).or_default() += 1;
+                    continue;
+                }
+                key.clear();
+                encode(parts.iter().map(|p| p.value(row)), &mut key);
+                if values.is_empty() {
+                    store.push(&key, day)?;
+                    continue;
+                }
+                let hash = hash(&key);
+                if let Keep::ValuesOf(wanted) = keep
+                    && !wanted.contains(&hash)
+                {
+                    continue;
+                }
+                values::pack(&key, &read, row, &mut record);
+                if let Keep::Fingerprint = keep {
+                    values::to_fingerprint(&mut record, key.len());
+                }
+                store.push_by(hash, &record, day)?;
             }
-            key.clear();
-            encode(parts.iter().map(|p| p.value(row)), &mut key);
-            if values.is_empty() {
-                store.push(&key, day)?;
-                continue;
-            }
-            let hash = hash(&key);
-            if let Keep::ValuesOf(wanted) = keep
-                && !wanted.contains(&hash)
-            {
-                continue;
-            }
-            values::pack(&key, &read, row, &mut record);
-            if let Keep::Fingerprint = keep {
-                values::to_fingerprint(&mut record, key.len());
-            }
-            store.push_by(hash, &record, day)?;
         }
     }
 
@@ -341,6 +348,15 @@ pub struct DayCounts {
     pub both: usize,
     /// Of `both`, how many have other values, if those were compared.
     pub changed: usize,
+}
+
+impl DayCounts {
+    fn add(&mut self, more: &DayCounts) {
+        self.only_source += more.only_source;
+        self.only_target += more.only_target;
+        self.both += more.both;
+        self.changed += more.changed;
+    }
 }
 
 /// What was read from one side.

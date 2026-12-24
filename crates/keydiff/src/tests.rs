@@ -156,6 +156,44 @@ fn counts_per_day_with_undated_keys_last() {
 }
 
 #[test]
+fn days_outside_the_calendar_are_one_group_at_the_end() {
+    let dated = |days: &[(&str, Option<i32>)]| {
+        let ids = StringArray::from_iter_values(days.iter().map(|d| d.0));
+        let days: Date32Array = days.iter().map(|d| d.1).collect();
+        let batch: Vec<(&str, ArrayRef)> = vec![("id", Arc::new(ids)), ("day", Arc::new(days))];
+        collect(reader(vec![batch]), &columns(&["id"], Some("day"))).unwrap()
+    };
+    let source = dated(&[
+        ("low", Some(i32::MIN + 1)),
+        ("real", Some(20_000)),
+        ("high", Some(i32::MAX)),
+        ("none", None),
+    ]);
+    let diff = compare(&source, &dated(&[("z", Some(20_000))]), Window::default());
+    // In the same order as the counts per day, since they are handed out by that.
+    assert_eq!(diff.only_source[0].key, ["real"]);
+    let days: Vec<_> = diff
+        .by_day
+        .iter()
+        .map(|(d, n)| (*d, n.only_source))
+        .collect();
+    assert_eq!(days, [(Some(day("2024-10-04")), 1), (None, 3)]);
+}
+
+#[test]
+fn a_large_batch_is_read_in_parts() {
+    let ids = StringArray::from_iter_values((0..20_000).map(|i| i.to_string()));
+    let keys = collect(
+        reader(vec![vec![("id", Arc::new(ids))]]),
+        &Columns::default(),
+    )
+    .unwrap();
+    assert_eq!((keys.rows, keys.empty), (20_000, 0));
+    let same = compare(&keys, &keys, Window::default());
+    assert_eq!((same.both, same.source.duplicates), (20_000, 0));
+}
+
+#[test]
 fn a_key_whose_date_changed_is_moved_not_missing() {
     let source = dated(&[("a", "2026-01-04")]);
     let target = dated(&[("a", "2026-01-09")]);

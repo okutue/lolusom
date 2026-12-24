@@ -601,7 +601,7 @@ Comparing values takes longer, as there is more to read. Two local Parquet files
 
 DuckDB only counted here, and lolusom also listed the changes. One run of lolusom, right after other heavy work, took 22
 s. Local files are read twice: first for a fingerprint of each row, then for the values of the rows that differ. So they
-must not change in the meantime. Anything else is read once, and its values go to the temporary file if they do not fit
+must not change in the meantime: if they have another number of rows the second time, that is an error. Anything else is read once, and its values go to the temporary file if they do not fit
 in memory. That is only as fast as your disk, and so is a comparison in which nearly every row differs: that took 34 to
 58 s here.
 

@@ -144,6 +144,13 @@ pub fn run(
         };
         let (source, target) = read(source, target, &plan, keep, options)?;
         let found = compare(&source, &target, options.window, options.max_changed)?;
+        let sizes = |diff: &Diff| [diff.source, diff.target].map(|side| (side.rows, side.empty));
+        // With too many suspects, all keys were read again, and so counted again.
+        let all_again = suspects == Suspects::TooMany;
+        if sizes(&found) != sizes(&diff) || (all_again && found.both != diff.both) {
+            let message = "the data changed while it was compared. Compare again";
+            return Err(failed(message.to_string()).into());
+        }
         diff.values = found.values;
         for (day, counts) in found.by_day {
             let same_day = diff.by_day.iter_mut().find(|(d, _)| *d == day);
@@ -417,7 +424,7 @@ impl Comparison {
         match &diff.values {
             None => line(&mut text, &format!("both:   {both}, values not compared")),
             Some(values) => {
-                let same = diff.both - values.changed;
+                let same = diff.both.saturating_sub(values.changed);
                 let changed = values.changed;
                 line(
                     &mut text,
@@ -918,6 +925,21 @@ mod tests {
         let twice = run(source(), target(), Some(again), &options).unwrap();
         assert_eq!(once.diff, twice.diff);
         twice
+    }
+
+    #[test]
+    fn data_that_changes_while_it_is_read_is_an_error() {
+        let days = ["2026-01-01"; 3];
+        let source = || table_of(&[1, 2], &days[..2], &["a", "b"]);
+        let target = || table_of(&[1, 2], &days[..2], &["a", "c"]);
+        let larger = || table_of(&[1, 2, 3], &days, &["a", "b", "c"]);
+        let options = CompareOptions {
+            values: Some(ValueOptions::default()),
+            ..Default::default()
+        };
+        let again: (Reopen, Reopen) = (&|| Ok(larger()), &|| Ok(target()));
+        let error = run(source(), target(), Some(again), &options).unwrap_err();
+        assert!(error.to_string().contains("changed while"), "{error}");
     }
 
     #[test]

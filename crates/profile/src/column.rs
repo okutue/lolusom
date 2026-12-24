@@ -542,6 +542,7 @@ impl Column for TextColumn {
     fn update(&mut self, array: &ArrayRef) -> Result<(), ArrowError> {
         let nulls = array.logical_null_count();
         self.nulls += nulls as u64;
+        let is_too_many = self.forecast.is_too_many(array.len(), self.nulls);
         if nulls == array.len() {
             return Ok(());
         }
@@ -558,7 +559,7 @@ impl Column for TextColumn {
             stats.quantiles.add(&stats.chunk);
         }
         self.check_size(self.exact_limit);
-        if self.forecast.is_too_many(array.len(), self.nulls) {
+        if is_too_many {
             let parts = if self.stats.is_some() { 1 } else { PARTS };
             self.distinct.give_up_past(ENOUGH / parts);
         }
