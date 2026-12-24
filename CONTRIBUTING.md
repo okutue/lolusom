@@ -11,8 +11,8 @@ cargo build --release
 cargo run -- --help
 ```
 
-Works on Windows and Linux; macOS is not tested yet. On Linux, install a C compiler first, and for SQL queries
-unixODBC with its developer files (`unixodbc-dev` on Ubuntu). To do without SQL queries, and so without unixODBC, add
+Works on Windows and Linux, and on macOS, which is only tested on GitHub. On Linux, install a C compiler first, and for
+SQL queries unixODBC with its developer files (`unixodbc-dev` on Ubuntu). To do without SQL queries, and so without unixODBC, add
 `--no-default-features` to the `cargo` commands, and `--no-default-features --features pyo3/extension-module` to
 `maturin`.
 

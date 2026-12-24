@@ -5,7 +5,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-The first release, 0.1.0.
+## [0.1.0] - 2026-12-24
+
+The first release.
 
 - `compare`: the keys that only the source has, only the target, and both, for keys of one or several columns. With
   `values`, also the values that changed, with columns to `ignore` and a `tolerance` for numbers. `column_map` is for
