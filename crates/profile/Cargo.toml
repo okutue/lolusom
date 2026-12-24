@@ -1,0 +1,23 @@
+[package]
+name = "lolusom-profile"
+description = "Per-column statistics for one source"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+arrow.workspace = true
+chrono.workspace = true
+foldhash.workspace = true
+hashbrown.workspace = true
+lolusom-text.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

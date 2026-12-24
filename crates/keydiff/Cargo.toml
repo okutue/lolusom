@@ -1,0 +1,22 @@
+[package]
+name = "lolusom-keydiff"
+description = "Compare the keys of two sources"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+arrow.workspace = true
+chrono.workspace = true
+csv = "1.4.0"
+foldhash.workspace = true
+hashbrown.workspace = true
+lolusom-text.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

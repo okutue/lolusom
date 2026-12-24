@@ -1,0 +1,33 @@
+[package]
+name = "lolusom-python"
+description = "Python bindings for lolusom"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+# Python imports this as lolusom._core; the lolusom package re-exports it.
+name = "_core"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["sql"]
+# SQL queries through ODBC. On Linux and macOS this needs unixODBC, to build and to run.
+sql = ["lolusom-sources/sql"]
+
+[dependencies]
+arrow.workspace = true
+chrono.workspace = true
+lolusom-keydiff = { path = "../keydiff", version = "0.1.0" }
+lolusom-profile = { path = "../profile", version = "0.1.0" }
+lolusom-relate = { path = "../relate", version = "0.1.0" }
+lolusom-sources = { path = "../sources", version = "0.1.0", default-features = false }
+# abi3: one wheel per system works on every Python from 3.11 up.
+pyo3 = { version = "0.30", features = ["abi3-py311", "chrono"] }
+pyo3-arrow = "0.21"
+
+[lints]
+workspace = true

@@ -1,0 +1,45 @@
+[package]
+name = "lolusom-sources"
+description = "Readers that turn inputs into streamed Arrow record batches"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+default = ["sql"]
+# SQL queries through ODBC. On Linux and macOS this needs unixODBC, to build and to run.
+sql = ["dep:arrow-odbc"]
+
+[dependencies]
+arrow.workspace = true
+arrow-odbc = { workspace = true, optional = true }
+base64.workspace = true
+chrono.workspace = true
+csv = "1.4.0"
+delta_kernel.workspace = true
+delta_kernel_default_engine.workspace = true
+encoding_rs = "0.8"
+futures.workspace = true
+object_store.workspace = true
+parquet.workspace = true
+percent-encoding = "2"
+regex = "1"
+reqwest.workspace = true
+rustls.workspace = true
+rustls-native-certs = "0.8"
+rustls-webpki.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+unicode-normalization = "0.1"
+url.workspace = true
+webpki-root-certs = "1"
+thiserror.workspace = true
+bytes = "1.12.2"
+
+[lints]
+workspace = true

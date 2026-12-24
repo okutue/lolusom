@@ -1,0 +1,15 @@
+/target
+*.swp
+.DS_Store
+/data/
+/keydiff-out/
+/.venv/
+__pycache__/
+*.pyd
+*.so
+.pytest_cache/
+*.pdb
+/dist/
+# Copied by scripts/release.sh
+/crates/python/LICENSE-*
+/crates/python/THIRD-PARTY-LICENCES.txt

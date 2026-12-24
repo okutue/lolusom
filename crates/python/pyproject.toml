@@ -1,0 +1,42 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "lolusom"
+description = "Compare a source and a target, and profile your data. A Rust core for data engineering."
+readme = "../../README.md"
+requires-python = ">=3.11"
+license = "MIT OR Apache-2.0"
+# Put there by scripts/release.sh.
+license-files = ["LICENSE-*", "THIRD-PARTY-LICENCES.txt"]
+keywords = ["data engineering", "data quality", "compare", "diff", "reconciliation", "profile", "delta", "arrow"]
+dynamic = ["version"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Topic :: Database",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+
+[project.urls]
+Repository = "https://github.com/okutue/lolusom"
+Documentation = "https://github.com/okutue/lolusom/blob/main/docs/reference.md"
+Changelog = "https://github.com/okutue/lolusom/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+test = ["pytest>=8", "pyarrow>=14", "polars>=1", "pandas>=2", "deltalake>=1", "moto[server]>=5", "boto3", "pyodbc", "numpy"]
+
+[tool.maturin]
+python-source = "python"
+module-name = "lolusom._core"
+features = ["pyo3/extension-module"]
+exclude = ["**/__pycache__/**"]
+
+# It has the paths of the computer that built it. THIRD-PARTY-LICENCES.txt says what is in the package.
+[tool.maturin.sbom]
+rust = false

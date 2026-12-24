@@ -1,0 +1,6 @@
+# Keep sample data byte-identical on every system, so tests can compare file contents.
+examples/data/*.csv text eol=lf
+*.parquet binary
+# Delta logs and data are read byte for byte.
+examples/data/target_delta/** -text
+*.sh text eol=lf

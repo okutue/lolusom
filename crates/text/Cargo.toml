@@ -1,0 +1,16 @@
+[package]
+name = "lolusom-text"
+description = "Text for values of which the usual text can stand for more than one value"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+arrow.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

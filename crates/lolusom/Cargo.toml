@@ -1,0 +1,28 @@
+[package]
+name = "lolusom"
+description = "Compare a source and a target, and profile your data"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["data", "diff", "reconciliation", "profiling", "arrow"]
+categories = ["command-line-utilities"]
+
+[features]
+default = ["sql"]
+# SQL queries through ODBC. On Linux and macOS this needs unixODBC, to build and to run.
+sql = ["lolusom-sources/sql"]
+
+[dependencies]
+anyhow = "1.0.105"
+chrono.workspace = true
+clap.workspace = true
+lolusom-keydiff = { path = "../keydiff", version = "0.1.0" }
+lolusom-profile = { path = "../profile", version = "0.1.0" }
+lolusom-sources = { path = "../sources", version = "0.1.0", default-features = false }
+serde_json.workspace = true
+
+[lints]
+workspace = true

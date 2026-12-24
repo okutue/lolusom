@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/okutue/lolusom"
+
+[workspace.dependencies]
+clap = { version = "4", features = ["derive", "env"] }
+arrow = { version = "60", default-features = false, features = ["csv", "chrono-tz"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+arrow-odbc = "27"
+parquet = { version = "60", features = ["async", "object_store"] }
+object_store = { version = "0.14", features = ["aws", "azure", "gcp", "http"] }
+delta_kernel = { version = "0.32", features = ["arrow-60"] }
+delta_kernel_default_engine = "0.32"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "charset", "gzip", "http2", "system-proxy"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+futures = "0.3"
+url = "2"
+tempfile = "3"
+foldhash = "0.2"
+base64 = "0.23"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls-webpki = { version = "0.103", default-features = false }
+lolusom-text = { path = "crates/text", version = "0.1.0" }
+hashbrown = { version = "0.17", default-features = false }
+thiserror = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+# The names of functions, which are only of use to a debugger.
+strip = true
