@@ -1855,6 +1855,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lolusom-checks"
+version = "0.2.0"
+dependencies = [
+ "arrow",
+ "chrono",
+ "foldhash",
+ "hashbrown",
+ "lolusom-profile",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "lolusom-keydiff"
 version = "0.2.0"
 dependencies = [
@@ -1901,6 +1914,7 @@ version = "0.2.0"
 dependencies = [
  "arrow",
  "chrono",
+ "lolusom-checks",
  "lolusom-keydiff",
  "lolusom-mask",
  "lolusom-profile",

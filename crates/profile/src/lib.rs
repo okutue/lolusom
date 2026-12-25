@@ -33,6 +33,7 @@ use arrow::compute::cast;
 use arrow::datatypes::{DataType, Field, Fields, Schema};
 use arrow::error::ArrowError;
 
+pub use column::for_each_text;
 use column::{column_of, plain_number};
 pub use forms::Shape;
 pub use numbers::NumberStats;

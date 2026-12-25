@@ -54,6 +54,8 @@ same database, a join there needs no data to move. For tables too large to read 
 
 ```python
 lolusom.compare(source, target, key=["order_id", "line_no"], date="order_date").by_day    # which days to reload
+lolusom.check_details("orders.parquet", "customer_id", columns="city").assert_match()     # one city per customer
+lolusom.check_series("sales.parquet", "day", series="store").summary()                    # one row every day, 3 gaps...
 lolusom.check_key("orders.parquet", "order_id").is_key                                    # exact, at any size
 lolusom.profile(lolusom.messy("export.csv"))                                              # no subtotals, N/A is null
 lolusom.relate("orders.parquet").decides                                                  # customer_id decides name...

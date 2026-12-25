@@ -669,6 +669,12 @@ class KeyCheck:
     @property
     def empty(self) -> int:
         """Rows where any part of the key is null, empty, NaN or infinite."""
+    @property
+    def matches(self) -> bool:
+        """The same as `is_key`: whether `assert_match()` would pass."""
+    def assert_match(self, *, max_duplicates: int = 0, max_empty: int = 0) -> None:
+        """Raises `MismatchError`, saying what is wrong, if there are no rows, or more rows than allowed
+        repeat a key or have no complete one."""
 
 def check_key(
     source: Input,
@@ -751,17 +757,209 @@ def messy(
     """
 
 @final
+class ColumnDetail:
+    """One column of a `DetailsCheck`. All counts are of keys, not of rows."""
+
+    @property
+    def name(self) -> str: ...
+    @property
+    def compared(self) -> int:
+        """Keys with a value on two rows or more. Nothing can be said of the others."""
+    @property
+    def varying(self) -> int:
+        """Keys with more than one value."""
+    @property
+    def partly_empty(self) -> int:
+        """Keys with a value on one row and none on another."""
+    @property
+    def examples(self) -> list[str] | list[tuple[str, ...]]:
+        """At most 5 of the keys with more than one value: always the same ones for the same data."""
+
+@final
+class DetailsCheck:
+    """The result of `check_details`. `check["city"]` is one column."""
+
+    @property
+    def key(self) -> list[str]: ...
+    @property
+    def rows(self) -> int: ...
+    @property
+    def empty(self) -> int:
+        """Rows where any part of the key is null, empty, NaN or infinite. They are left out of the rest."""
+    @property
+    def keys(self) -> int:
+        """Different complete keys."""
+    @property
+    def repeated(self) -> int:
+        """Keys on more than one row. The others cannot vary."""
+    @property
+    def columns(self) -> list[ColumnDetail]: ...
+    @property
+    def matches(self) -> bool:
+        """Whether `assert_match()` would pass."""
+    def assert_match(
+        self, *, max_varying: int = 0, max_partly_empty: int | None = None, max_empty: int = 0
+    ) -> None:
+        """Raises `MismatchError`, saying what is wrong, if a column has more keys than allowed with more
+        than one value, or if more rows than allowed have no complete key. With `max_partly_empty`, also if
+        more keys have a value on some rows only.
+
+        If there are no rows, or no key has two values to compare, that is an error too: then nothing
+        was checked. For a column that was named in `columns`, that is so for each by itself."""
+    def summary(self) -> str:
+        """The result in a few lines of text."""
+    def __getitem__(self, name: str) -> ColumnDetail: ...
+
+def check_details(
+    source: Input | dict[str, list[str]] | dict[str, list[str | None]],
+    key: str | Sequence[str],
+    *,
+    columns: str | Sequence[str] | None = None,
+    ignore: str | Sequence[str] | None = None,
+    memory: int = 1024,
+    storage_options: dict[str, str] | None = None,
+) -> DetailsCheck:
+    """Whether the other columns stay the same on all rows of a key: has a customer one city?
+
+    `columns` are the ones to check, or all but the key and those in `ignore`. Case and spaces count.
+    Null, an empty text, NaN and infinite numbers are no value, and not another one.
+
+    Exact for any number of rows. What is kept takes 9 bytes for each key and column, and 64 bytes and
+    its text for each key. If that is more than `memory` MiB, it goes to a temporary file.
+    """
+
+@final
+class SeriesGap:
+    """Periods without a row in one series."""
+
+    @property
+    def series(self) -> str | tuple[str, ...]: ...
+    @property
+    def after(self) -> str:
+        """The time of the last row before the gap."""
+    @property
+    def before(self) -> str:
+        """The time of the first row that follows it."""
+    @property
+    def missing(self) -> int:
+        """How many periods have no row."""
+
+@final
+class SeriesCheck:
+    """The result of `check_series`. If no frequency fits, all that needs one is None."""
+
+    @property
+    def rows(self) -> int: ...
+    @property
+    def empty(self) -> int:
+        """Rows without a time or a complete series. They are left out of the rest."""
+    @property
+    def series(self) -> int:
+        """How many series there are."""
+    @property
+    def start(self) -> str | None: ...
+    @property
+    def end(self) -> str | None: ...
+    @property
+    def duplicates(self) -> int:
+        """Rows whose series and time another row before them has."""
+    @property
+    def steps(self) -> list[tuple[str, float]]:
+        """The 3 most common steps from one row of a series to the next, and the share of all steps."""
+    @property
+    def frequency(self) -> str | None:
+        """How far apart the rows are, such as `"day"`, `"2 weeks"` or `"15 minutes"`."""
+    @property
+    def closed(self) -> list[str] | None:
+        """Weekdays with hardly any rows in the whole table, such as `["Saturday", "Sunday"]`. They are
+        no gaps."""
+    @property
+    def gaps(self) -> int | None:
+        """Periods without a row, between the first and the last row of each series."""
+    @property
+    def series_with_gaps(self) -> int | None: ...
+    @property
+    def largest_gaps(self) -> list[SeriesGap] | None:
+        """The 5 largest gaps."""
+    @property
+    def empty_periods(self) -> int | None:
+        """Periods in which no series has a row, such as holidays, or a load that failed."""
+    @property
+    def off_grid(self) -> int | None:
+        """Rows that are not on the usual day or time, such as a Tuesday if weeks start on Monday."""
+    @property
+    def shortest(self) -> int | None:
+        """The fewest periods from the first to the last row of a series, with its gaps."""
+    @property
+    def median(self) -> float | None: ...
+    @property
+    def longest(self) -> int | None: ...
+    @property
+    def ended(self) -> int | None:
+        """Series that stop before the end of the table, for longer than any gap they had."""
+    @property
+    def slower(self) -> int | None:
+        """Series of 4 rows or more in which no two are one period apart: they may be monthly in a daily
+        table."""
+    @property
+    def matches(self) -> bool:
+        """Whether `assert_match()` would pass."""
+    def assert_match(
+        self,
+        *,
+        max_gaps: int = 0,
+        max_duplicates: int = 0,
+        max_off_grid: int = 0,
+        max_empty: int = 0,
+        min_periods: int = 0,
+        max_ended: int | None = None,
+    ) -> None:
+        """Raises `MismatchError`, saying what is wrong, if there are no rows, if no frequency fits, or
+        if there is more of anything than allowed. With `min_periods`, also if a series is shorter, and with
+        `max_ended`, if more of them stopped before the others."""
+    def summary(self) -> str:
+        """The result in a few lines of text."""
+
+def check_series(
+    source: Input | dict[str, list[str]] | dict[str, list[str | None]],
+    time: str,
+    *,
+    series: str | Sequence[str] | None = None,
+    frequency: str | None = None,
+    memory: int = 1024,
+    storage_options: dict[str, str] | None = None,
+) -> SeriesCheck:
+    """Whether a table of time series has one row for each series and period, as forecasting needs.
+
+    `series` is the column, or several, that tells the series apart: without it, all rows are one. `time`
+    is a column of dates or times, or of text that starts with `YYYY-MM-DD`, of which a zone is not used.
+    With a time zone on the column, days and longer count as on the clock there.
+
+    The frequency is found from the rows, and is the same for the whole table. Or give it: `"day"`
+    (weekends too), `"weekday"` (Monday to Friday), `"week"`, `"month"`, `"quarter"`, `"year"`,
+    `"hour"`, `"minute"`, `"second"`, or a number of them, such as `"15 minutes"`.
+
+    A missing row can mean "none sold" or "not known": this counts them, and cannot tell which.
+
+    Each row takes 16 bytes, and each series its text. If that is more than `memory` MiB, it goes to a
+    temporary file. The rows of one series have to fit in memory.
+    """
+
+@final
 class MaskedData:
     """The result of `mask`. Its rows can be read once: pass it to anything that takes Arrow data, such
-    as `polars.DataFrame(masked)`."""
+    as `polars.DataFrame(masked)`, or take them as lists."""
 
     @property
     def how(self) -> dict[str, Literal["token", "rare", "scale", "shift", "keep", "drop"]]:
         """What is done with each column of the source, also with those you did not name."""
+    def to_lists(self) -> list[list[str | None]]:
+        """All rows as lists of text, with `None` for a null. This needs no Arrow library, and takes the
+        memory that Python lists take."""
     def __arrow_c_stream__(self, requested_schema: object | None = None) -> object: ...
 
 def mask(
-    source: Input,
+    source: Input | dict[str, list[str]] | dict[str, list[str | None]],
     *,
     key: str | bytes | None = None,
     how: dict[str, Literal["token", "rare", "scale", "shift", "keep", "drop"]] | None = None,

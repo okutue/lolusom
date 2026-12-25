@@ -343,26 +343,38 @@ fn read<P: Print>(
     result.map(|()| seen)
 }
 
+/// What stands for the values of these columns together on each row, the same for the same values: 128 bits.
+/// None if one of them is null, empty, NaN or infinite. `keys` is where they go, in place of what it has.
+pub fn prints(
+    columns: &[ArrayRef],
+    rows: usize,
+    keys: &mut Vec<Option<[u64; 2]>>,
+) -> Result<(), ArrowError> {
+    keys.clear();
+    keys.resize(rows, Some([0; 2]));
+    if let [only] = columns {
+        return add_column(only, keys, |_, value| value);
+    }
+    for column in columns {
+        // The order matters: each step mixes what came before with the next part.
+        add_column(column, keys, |so_far, value| hash(&(so_far, value)))?;
+    }
+    Ok(())
+}
+
 /// `keys` is room to work in.
 fn add_batch<P: Print>(
     seen: &mut Seen<P>,
     batch: &RecordBatch,
     keys: &mut Vec<Option<[u64; 2]>>,
 ) -> Result<(), KeyError> {
-    keys.clear();
-    keys.resize(batch.num_rows(), Some([0; 2]));
-    if let [only] = batch.columns() {
-        if let Some(ordered) = in_order(only) {
-            seen.ordered.push(ordered);
-            return Ok(());
-        }
-        add_column(only, keys, |_, value| value)?;
-    } else {
-        for column in batch.columns() {
-            // The order matters: each step mixes what came before with the next part.
-            add_column(column, keys, |so_far, value| hash(&(so_far, value)))?;
-        }
+    if let [only] = batch.columns()
+        && let Some(ordered) = in_order(only)
+    {
+        seen.ordered.push(ordered);
+        return Ok(());
     }
+    prints(batch.columns(), batch.num_rows(), keys)?;
     for key in keys {
         match key {
             Some(key) => seen.add(P::of(*key))?,
@@ -497,6 +509,9 @@ fn add_column(
 ) -> Result<(), ArrowError> {
     if let Some(plain) = plain_number(array.data_type()) {
         return add_column(&cast(array, &plain)?, keys, mix);
+    }
+    if let DataType::RunEndEncoded(_, values) = array.data_type() {
+        return add_column(&cast(array, values.data_type())?, keys, mix);
     }
     let add = |key: &mut Option<[u64; 2]>, value: Option<[u64; 2]>| {
         *key = key.zip(value).map(|(key, value)| mix(key, value));

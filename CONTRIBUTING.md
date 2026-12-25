@@ -21,7 +21,7 @@ Python package, into a virtual environment (needs [maturin](https://www.maturin.
 ```sh
 python -m venv .venv
 .venv/Scripts/activate          # Windows; on macOS and Linux: source .venv/bin/activate
-pip install maturin pytest pyarrow polars pandas deltalake "moto[server]" boto3 numpy ipykernel
+pip install maturin pytest pyarrow polars pandas deltalake "moto[server]" boto3 numpy duckdb ipykernel
 cd crates/python && maturin develop && cd ../..
 pytest crates/python/tests
 ```

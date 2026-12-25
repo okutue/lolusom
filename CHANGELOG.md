@@ -5,6 +5,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `check_details`: whether the other columns stay the same on all rows of a key, such as the city of a customer.
+- `check_series`: whether a table of time series has one row for each series and period, as forecasting needs. It finds the frequency, with closed weekdays, month ends
+  and time zones, and counts gaps, duplicates and rows on another day or time.
+- `check_key` has `matches` and `assert_match`, as the other checks have.
+- The guide has recipes for [the other checks of a table](docs/usage.md#checks-of-one-table): rows without a parent, totals that
+  add up, and changes over time.
+- `mask` also takes plain Python lists, and gives its rows as lists with `to_lists()`, so it needs no Arrow library.
+
 ## [0.2.0] - 2026-12-25
 
 - `mask`: a table with other values of the same shape, to show its structure and not its values. Equal values stay equal and

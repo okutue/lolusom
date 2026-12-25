@@ -1,0 +1,21 @@
+[package]
+name = "lolusom-checks"
+description = "Checks of one table: whether details stay the same for each key, and whether series have gaps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+arrow.workspace = true
+chrono.workspace = true
+foldhash.workspace = true
+hashbrown.workspace = true
+lolusom-profile = { path = "../profile", version = "0.2.0" }
+tempfile.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

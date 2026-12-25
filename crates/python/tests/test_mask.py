@@ -192,6 +192,27 @@ def test_codes_that_look_like_a_date_are_replaced() -> None:
     assert masked(real)["code"].n_unique() == len(codes)
 
 
+def test_plain_lists_in_and_out() -> None:
+    columns = {"id": ["1234", "7", None], "name": ["Acme Ltd", "", None], "day": ["2026-01-31", "x", None]}
+    data = lolusom.mask(columns, key=KEY)
+    rows = data.to_lists()
+    assert rows[0][2] > "2026-01-31" and rows[1][1] == "" and rows[2] == [None, None, None]
+    assert [list(row) for row in masked(pl.DataFrame(columns)).rows()] == rows
+    with pytest.raises(lolusom.LolusomError, match="read already"):
+        data.to_lists()
+    assert lolusom.mask({"a": ["x"] * 5 + ["y"]}, key=KEY, how={"a": "rare"}).to_lists()[-1] == ["~rare~"]
+    assert lolusom.mask({"a": []}, key=KEY).to_lists() == []
+    nothing = pa.table({"id": [9], "x": pa.nulls(1)})
+    assert lolusom.mask(nothing, key=KEY).to_lists()[0][1] is None
+    # Of any type, as text.
+    table = orders(20)
+    rows = lolusom.mask(table, key=KEY).to_lists()
+    same = masked(table)
+    assert [row[same.columns.index("amount")] for row in rows] == [str(x) for x in same["amount"]]
+    assert [row[same.columns.index("ordered")] for row in rows] == [str(x) for x in same["ordered"]]
+    assert [row[same.columns.index("paid")] for row in rows][:2] == ["true", "false"]
+
+
 def test_without_a_key_nobody_can_do_it_again() -> None:
     table = pl.DataFrame({"x": ["abcdefghijkl"]})
     first, second = (pl.DataFrame(lolusom.mask(table))["x"][0] for _ in range(2))

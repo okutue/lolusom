@@ -1,9 +1,9 @@
 //! Python bindings: the `lolusom._core` module, re-exported by the `lolusom` package.
 //!
-//! This layer only converts between Python and Rust. All the work happens in the
-//! `lolusom-sources`, `lolusom-keydiff` and `lolusom-profile` crates.
+//! This layer only converts between Python and Rust. All the work happens in the other `lolusom-*` crates.
 
 mod api;
+mod checks;
 mod compare;
 mod delta;
 mod drift;
@@ -366,6 +366,12 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<messy::MessyFile>()?;
     m.add_function(wrap_pyfunction!(key::check_key, m)?)?;
     m.add_class::<key::KeyCheck>()?;
+    m.add_function(wrap_pyfunction!(checks::check_details, m)?)?;
+    m.add_class::<checks::DetailsCheck>()?;
+    m.add_class::<checks::ColumnDetail>()?;
+    m.add_function(wrap_pyfunction!(checks::check_series, m)?)?;
+    m.add_class::<checks::SeriesCheck>()?;
+    m.add_class::<checks::SeriesGap>()?;
     m.add_function(wrap_pyfunction!(relate::relate, m)?)?;
     m.add_class::<relate::RelateResult>()?;
     m.add_function(wrap_pyfunction!(profile::profile, m)?)?;

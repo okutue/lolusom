@@ -492,7 +492,19 @@ without a word. A quote that is never closed is an error, as it takes all rows a
 
 The file is read twice, a part at a time. 5 million rows of 24 columns, 0.9 GB, took 20 s and under 60 MB of memory.
 
-## Is it a key?
+## Checks of one table
+
+| Question | Use |
+|---|---|
+| Does every row have a key, and none twice? | [`check_key`](#is-it-a-key) |
+| Has a customer one city on all its rows? | [`check_details`](#do-the-details-stay-the-same) |
+| Is there a row for every day, and no day twice? | [`check_series`](#is-a-time-series-complete) |
+| Has every order a customer that exists? | [`compare`, on the key](#has-every-row-a-parent) |
+| Do the rows add up to the totals? | [`compare`, after a sum](#do-the-totals-add-up) |
+
+All but the parents can stop a pipeline with `assert_match()`, and all say in words what they found.
+
+### Is it a key?
 
 ```python
 check = lolusom.check_key("C:/lake/silver/orders", "order_id")      # or several: ["order_id", "line_no"]
@@ -506,6 +518,117 @@ of comparing a table with itself.
 
 An empty text, NaN or an infinite number is no key here, as in `compare`, which reports such rows as "no complete key". For `unique` in a profile it is a value like any other, so a column with
 one empty text can be `unique`, and still not a key.
+
+In a pipeline, `check.assert_match()` raises a `MismatchError` that says what is wrong.
+
+### Do the details stay the same?
+
+```python
+check = lolusom.check_details("C:/lake/silver/orders", "customer_id", columns=["name", "city"])
+print(check.summary())
+# 5000000 rows, 90211 keys, 88105 on more than one row
+# city: 409 of 88105 keys have more than one value (0.5%)
+# the same for each key: name
+check["city"].examples                     # ['1004', '1032', ...]: customers with more than one city
+check.assert_match(max_varying=500)        # for a pipeline: at most so many keys, for each column
+```
+
+Without `columns`, all columns but the key are checked: that shows which of them describe the customer, and which the order.
+
+- All counts are of keys. One guest customer with a million orders counts once.
+- Case and spaces count: `Oslo` and `oslo ` are two values. A null or an empty text is no value: see `partly_empty`.
+- **"The same" is only what the rows show.** A source that overwrites the city has today's city on all rows. And a key on one row
+  cannot vary: `compared` says how many keys had two values to compare. Name a column in `columns`, and it is an error if that is 0.
+- **It does not say why a value varies.** With two rows per customer, nobody can tell a move from a mistake. For a column that varies,
+  look at the changes over time, such as with DuckDB:
+
+```sql
+WITH steps AS (
+    SELECT customer_id, ordered_at, city,
+           lag(city) OVER (PARTITION BY customer_id ORDER BY ordered_at) AS before
+    FROM orders WHERE city <> '' AND customer_id IS NOT NULL
+), keys AS (
+    SELECT customer_id, count(DISTINCT city) AS cities, count_if(city <> before) AS changes FROM steps GROUP BY ALL
+)
+SELECT count_if(cities > 1) AS customers,                        -- with more than one city
+       count_if(changes >= cities) AS back,                      -- who went back to one they had: often a mistake, or a detail of the order
+       max(changes) AS most
+FROM keys
+```
+
+If hardly anyone goes back, the value changes slowly, and is one to keep the history of. Two values at one and the same time have no
+order: look for those with `GROUP BY customer_id, ordered_at HAVING count(DISTINCT city) > 1`.
+
+### Is a time series complete?
+
+Forecasting tools need one row for each series and period, at one frequency, with no gaps and enough history.
+
+```python
+check = lolusom.check_series("C:/lake/gold/sales", "day", series=["store", "item"])
+print(check.summary())
+# 309927 rows, 500 series, from 2024-01-01 to 2025-12-31
+# one row every day, but not on Sunday
+# 3036 periods have no row, in 500 series; the most: 7 + 1032: 41 from 2024-03-02 to 2024-04-20
+# 6 periods have no row in any series
+# history: 90 to 627 periods, half of the series have 627 or more
+
+assert (check.frequency, check.closed) == ("day", ["Sunday"])       # in a pipeline, say what you expect
+check.assert_match(max_gaps=3500, max_ended=0, min_periods=60)
+```
+
+The frequency is found from the rows: days, weeks, months, quarters, hours or any other step, with month ends and leap years. If hardly any
+rows are on a weekday, that is a closed day, and no gap: this takes three weeks of data. If it finds no frequency, `steps` shows what
+there is, and `frequency="week"` says what there should be.
+
+- **In a pipeline, say what you expect.** If only the Mondays of a daily table arrive, the frequency found is a week, without gaps. So
+  check what was found, as above, or give `frequency="day"` if there are no closed days.
+- **Gaps are counted between the first and the last row of a series.** One that starts late or stops early has none there. `ended`
+  counts those that stopped: `max_ended=0` makes that an error. Whether the last load is in it, `check.end` says.
+- **A missing row can mean "none sold" or "not known".** Only you know which. Fill it with 0 in the first case, and with null in the
+  second. Many gaps in items that sell slowly are normal: allow them with `max_gaps`.
+- `empty_periods` are gaps in all series at once: holidays, or a load that failed. They are in `gaps` too, once for
+  each series that has rows before and after. If they are right, allow them: `max_gaps=check.empty_periods * check.series`.
+- `off_grid` are rows that are not on the usual day or time. If a zone was lost, local midnights are at 22:00 and 23:00, and many are off
+  the grid: give the column its zone. Sensors that are some seconds late, or month ends moved to a workday, are off the grid too, though
+  none is missing: allow them with `max_off_grid`.
+- There is one frequency for the table. If some series are monthly and the others daily, the monthly ones show as gaps, and in `slower`.
+  Check them apart. The same goes for closed days if only some of the stores have them.
+- A zone in text, such as `+02:00`, is not used: the time counts as written.
+- Hours without a zone have one hour twice and one missing each year, when the clock changes.
+- A date such as 9999-12-31 makes one very large gap: see `largest_gaps`.
+- Null and zero in the value itself are in [`profile`](#look-at-a-table-first).
+
+### Has every row a parent?
+
+```python
+result = lolusom.compare("orders.parquet", "customers.parquet", key="customer_id")
+if result.only_source:                     # customers in the orders that are not in the customers
+    raise ValueError(f"unknown customers: {result.only_source[:5]}")
+result.source.empty                        # orders without a customer
+```
+
+If the column has another name in the customers, add `column_map={"customer_id": "id"}`: the name in the orders, then
+the one in the customers. Do not use `assert_match()` here: a customer
+with two orders is a repeated key to it, and one without orders a missing row.
+
+### Do the totals add up?
+
+Add up the rows, and compare that with the totals: a summary table against its fact, or regions against their stores.
+
+```python
+import duckdb
+
+added = duckdb.sql("""
+    SELECT coalesce(region, '(none)') AS region, day, sum(amount)::DECIMAL(18, 2) AS amount
+    FROM 'sales.parquet' GROUP BY ALL
+""")
+lolusom.compare(added, "sales_by_region.parquet", key=["region", "day"], values=["amount"]).assert_match()
+```
+
+- Make floats decimals on both sides, or pass `tolerance=0.01`: 0.1 + 0.2 is not 0.3 in a float.
+- A null region would be a row without a key: `coalesce` gives it a name. Do the same in the totals.
+- If the table has its own total rows, such as a region `All`, leave them out, or everything counts twice.
+- Averages, distinct counts and stock levels do not add up.
 
 ## Which columns belong together?
 
@@ -548,6 +671,9 @@ customers = lolusom.mask("customers.parquet", key=key, same={"id": "customer_id"
 orders.how                     # {"order_id": "token", "status": "keep", ...}: look at this first
 pl.DataFrame(orders).write_parquet("orders_masked.parquet")
 ```
+
+`mask` also takes plain Python lists of text, `lolusom.mask({"id": ["1", "2"], "name": ["Ann", None]})`, and `to_lists()` gives
+the rows as lists. Together these need no Arrow library.
 
 Equal values stay equal and different values stay different. So counts, keys, joins, and which column decides which, are those
 of the real data: `check_key` and `relate` say the same of both.
@@ -696,4 +822,5 @@ An install file for macOS, access tokens for SQL, and Spark DataFrames as input.
 There is also a separate program, `lolusom`, which is not part of the Python file:
 [build it](../CONTRIBUTING.md#build) with Rust. `lolusom keydiff SOURCE TARGET --key
 order_id --values --check` ends with 0 if both sides match, 1 if they differ, and 2 if it could not run. It does not have
-the versions, repairs, schemas and drift above yet.
+the versions, repairs, schemas and drift above yet, nor `check_details`,
+`check_series`, `relate` and `mask`.

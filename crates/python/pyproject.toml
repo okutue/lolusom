@@ -29,7 +29,7 @@ Documentation = "https://github.com/okutue/lolusom/blob/main/docs/reference.md"
 Changelog = "https://github.com/okutue/lolusom/blob/main/CHANGELOG.md"
 
 [dependency-groups]
-test = ["pytest>=8", "pyarrow>=14", "polars>=1", "pandas>=2", "deltalake>=1", "moto[server]>=5", "boto3", "pyodbc", "numpy"]
+test = ["pytest>=8", "pyarrow>=14", "polars>=1", "pandas>=2", "deltalake>=1", "moto[server]>=5", "boto3", "pyodbc", "numpy", "duckdb"]
 
 [tool.maturin]
 python-source = "python"

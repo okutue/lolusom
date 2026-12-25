@@ -21,6 +21,7 @@ sql = ["lolusom-sources/sql"]
 [dependencies]
 arrow.workspace = true
 chrono.workspace = true
+lolusom-checks = { path = "../checks", version = "0.2.0" }
 lolusom-keydiff = { path = "../keydiff", version = "0.2.0" }
 lolusom-mask = { path = "../mask", version = "0.2.0" }
 lolusom-profile = { path = "../profile", version = "0.2.0" }

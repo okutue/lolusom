@@ -111,7 +111,12 @@ pub enum Columns<'py> {
 }
 
 impl Columns<'_> {
-    fn open(self, py: Python<'_>, side: &str, storage: &StorageOptions) -> PyResult<BatchReader> {
+    pub fn open(
+        self,
+        py: Python<'_>,
+        side: &str,
+        storage: &StorageOptions,
+    ) -> PyResult<BatchReader> {
         let lists = match self {
             Columns::Input(input) => return input.open(py, side, storage),
             Columns::Lists(lists) => lists,

@@ -322,6 +322,68 @@ It gives a `ProfileResult` (**table**: one row per column) with `rows`, `columns
 | `min`, `max`, `top`, `top_exact`, `samples` | The smallest, largest, most common and first values, as text |
 | `mean`, `std`, `q25`, `median`, `q75` | For numbers |
 
+### `check_details(source, key)`
+
+Whether the other columns stay the same on all rows of a key. See
+[Do the details stay the same?](usage.md#do-the-details-stay-the-same)
+
+| Option | Default | |
+|---|---|---|
+| `columns` | all but the key | The columns to check |
+| `ignore` | none | Columns to leave out |
+| `memory` | 1024 | MiB to use before going to a temporary file |
+| `storage_options` | none | Cloud settings |
+
+It gives a `DetailsCheck`:
+
+| | |
+|---|---|
+| `key`, `rows`, `empty` | `empty` are rows without a complete key, which are left out of the rest |
+| `keys`, `repeated` | Different keys, and those on more than one row |
+| `columns`, `check["city"]` | A `ColumnDetail` for each column |
+| `matches`, `summary()` | |
+| `assert_match()` | `max_varying=0` and `max_partly_empty=None` for each column, and `max_empty=0` |
+
+A `ColumnDetail` counts keys:
+
+| | |
+|---|---|
+| `name` | |
+| `compared` | Keys with a value on two rows or more |
+| `varying`, `examples` | Keys with more than one value, and at most 5 of them |
+| `partly_empty` | Keys with a value on one row and none on another |
+
+### `check_series(source, time)`
+
+Whether a table of time series has one row for each series and period. See
+[Is a time series complete?](usage.md#is-a-time-series-complete)
+
+| Option | Default | |
+|---|---|---|
+| `series` | all rows are one | The column, or several, that tells the series apart |
+| `frequency` | found | `"day"`, `"weekday"`, `"week"`, `"month"`, `"quarter"`, `"year"`, `"hour"`, `"minute"`, `"second"`, or `"15 minutes"` |
+| `memory` | 1024 | MiB to use before going to a temporary file |
+| `storage_options` | none | Cloud settings |
+
+It gives a `SeriesCheck`. From `frequency` on, all is None if no frequency fits:
+
+| | |
+|---|---|
+| `rows`, `empty`, `series` | Rows, those without a time or a complete series, and how many series |
+| `start`, `end` | The first and last time |
+| `duplicates` | Rows with the series and time of another row |
+| `steps` | The most common steps from row to row, and their share: `[("4 weeks", 0.66), ("5 weeks", 0.34)]` |
+| `frequency`, `closed` | How far apart the rows are, and the weekdays that hardly have any |
+| `gaps`, `series_with_gaps` | Periods without a row between the first and last of a series, and in how many series |
+| `largest_gaps` | The 5 largest, each a `SeriesGap`: `series`, `after`, `before`, `missing` |
+| `empty_periods` | Periods in which no series has a row |
+| `off_grid` | Rows that are not on the usual day or time |
+| `shortest`, `median`, `longest` | Periods from the first to the last row of a series |
+| `ended` | Series that stop before the end of the table, for longer than any gap they had |
+| `slower` | Series that may have a slower frequency, such as months in a table of days |
+| `matches`, `summary()` | |
+| `assert_match()` | `max_gaps=0`, `max_duplicates=0`, `max_off_grid=0`, `max_empty=0`, `min_periods=0`, `max_ended=None` |
+
 ### `relate(source)`
 
 How the columns of one source belong together, counted on every row, for up to 4000 columns. See
@@ -404,6 +466,7 @@ It gives a `MaskedData`, to pass as a source or target, or to anything that take
 | | |
 |---|---|
 | `how` | What is done with each column, also with those you did not name. Look at it before you hand anything over |
+| `to_lists()` | All rows as lists of text, with `None` for a null |
 
 Whole numbers come out as `Int64` (or `UInt64`), text as large text, floats as `Float64`. A dictionary or category becomes a
 plain column. The rest of the schema, such as metadata, is left out, as it can hold values.
@@ -412,7 +475,7 @@ plain column. The rest of the schema, such as metadata, is left out, as it can h
 
 | Function | Options | Result |
 |---|---|---|
-| `check_key(source, key)` | `memory=1024`, `storage_options` | `KeyCheck`: `is_key`, `columns`, `rows`, `keys`, `duplicates`, `empty` |
+| `check_key(source, key)` | `memory=1024`, `storage_options` | `KeyCheck`: `is_key`, `columns`, `rows`, `keys`, `duplicates`, `empty`, `matches`, `assert_match(max_duplicates=0, max_empty=0)` |
 | `compare_schemas(source, target)` | `ignore`, `column_map`, `loose_names`, `storage_options` | `SchemaResult`: `matches`, `assert_match(strict=False)`, `only_source`, `only_target`, `changed` (each a `ColumnChange`: `column`, `source`, `target`, `change`), `same` (how many), `not_found`, `column_map` |
 | `compare_profiles(before, after)` | `ignore`, and [the limits](#two-profiles) | `DriftResult` (**table**): `matches`, `assert_match()`, `summary()`, `changes` (each a `ProfileChange`: `column`, `what`, `before`, `after`), `not_checked`, `not_found` |
 | `compare_vectors(source, target, vector, key)` | `threshold=0.999`, `memory`, `storage_options` | `VectorResult`: `only_source`, `only_target`, `both`, `identical`, `different` (each a `VectorDifference`: `key`, `reason`, `similarity`), `mean_similarity`, `centroid_similarity`, `source`, `target`, `source_vectors`, `target_vectors` |

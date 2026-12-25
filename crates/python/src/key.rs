@@ -1,5 +1,6 @@
 //! `lolusom.check_key`: whether columns are a key, exactly, for any number of rows.
 
+use lolusom_checks::plural;
 use lolusom_profile::key;
 use lolusom_sources::StorageOptions;
 use pyo3::prelude::*;
@@ -39,6 +40,35 @@ impl KeyCheck {
     #[getter]
     fn is_key(&self) -> bool {
         self.counts.is_key()
+    }
+
+    /// The same as `is_key`, under the name that other results have.
+    #[getter]
+    fn matches(&self) -> bool {
+        self.counts.is_key()
+    }
+
+    /// Raises `MismatchError` if there are no rows, or more rows than allowed repeat a key or have none.
+    #[pyo3(signature = (*, max_duplicates = 0, max_empty = 0))]
+    fn assert_match(&self, max_duplicates: u64, max_empty: u64) -> PyResult<()> {
+        let (c, key) = (&self.counts, self.columns.join(" + "));
+        let mut problems = Vec::new();
+        if c.rows == 0 {
+            problems.push(format!("{key}: there are no rows, so nothing was checked"));
+        } else if c.keys == 0 {
+            problems.push(format!(
+                "{key}: no row has a complete key, so nothing was checked"
+            ));
+        }
+        if c.duplicates > max_duplicates {
+            let rows = plural(c.duplicates, "row has", "rows have");
+            problems.push(format!("{key}: {rows} the key of another row"));
+        }
+        if c.empty > max_empty {
+            let rows = plural(c.empty, "row has", "rows have");
+            problems.push(format!("{key}: {rows} no complete key"));
+        }
+        crate::checks::no_problems(&problems)
     }
 
     fn __repr__(&self) -> String {
