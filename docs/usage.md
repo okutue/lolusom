@@ -956,7 +956,7 @@ they are data, and the values that tell the kinds.
 
 ## Not there yet
 
-An install file for macOS, access tokens for SQL, and Spark DataFrames as input.
+Install files for Macs with Intel and for ARM on Windows and Linux, access tokens for SQL, and Spark DataFrames as input.
 
 ## Command line
 

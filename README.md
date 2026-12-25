@@ -88,11 +88,11 @@ lolusom.compare_vectors("chunks.parquet", export, vector="embedding", key="chunk
 
 | | Tested on |
 |---|---|
-| Systems | Windows and Linux, 64-bit Intel or AMD, with Python 3.11 or later. **Not macOS or ARM.** |
+| Systems | Windows and Linux, 64-bit Intel or AMD, and Macs with a chip of Apple (on GitHub; built for macOS 11 and later), with Python 3.11 or later. **Not Macs with Intel, nor Windows or Linux on ARM.** |
 | Databases | SQL Server and PostgreSQL. Other ODBC drivers may work: check a few values first. |
 | Cloud storage | OneLake for real, S3 on a stand-in for it. **Google Cloud Storage and other Azure storage are not tested yet.** |
 
-- **The Linux package has no `lolusom.sql`.** For that,
+- **The packages for Linux and macOS have no `lolusom.sql`.** For that,
   [build it](https://github.com/okutue/lolusom/blob/main/CONTRIBUTING.md#build) with unixODBC, or read the table with another library and pass in the result.
 - Keys and values that do not fit in memory go to a temporary file, unencrypted, which is deleted at the end.
 - Keys are compared as text, with their case. A null equals an empty text.

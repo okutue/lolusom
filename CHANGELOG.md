@@ -5,6 +5,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- An install file for macOS, for Macs with a chip of Apple. It was added to 0.3.0 afterwards.
+
 ## [0.3.0] - 2026-12-25
 
 - `check_details`: whether the other columns stay the same on all rows of a key, such as the city of a customer.
