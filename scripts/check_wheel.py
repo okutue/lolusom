@@ -1,6 +1,6 @@
 """Checks that an install file is fit to give to others. Used by release.sh.
 
-    python scripts/check_wheel.py windows|linux USER_NAME
+    python scripts/check_wheel.py windows|linux|macos USER_NAME
 """
 
 import sys
@@ -11,7 +11,7 @@ system, user = sys.argv[1:]
 root = Path(__file__).resolve().parent.parent
 folder = root / "dist"
 paths = {f"{users}{slash}{user}" for users in ("users", "home") for slash in "\\/"} | {str(root), root.as_posix()}
-wheel = max(folder.glob({"windows": "*win_amd64.whl", "linux": "*manylinux*.whl"}[system]), key=lambda f: f.stat().st_mtime)
+wheel = max(folder.glob({"windows": "*win_amd64.whl", "linux": "*manylinux*.whl", "macos": "*macosx*.whl"}[system]), key=lambda f: f.stat().st_mtime)
 problems = []
 with zipfile.ZipFile(wheel) as files:
     names = files.namelist()

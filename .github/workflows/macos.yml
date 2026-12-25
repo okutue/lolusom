@@ -1,0 +1,49 @@
+# Makes the install file for macOS, which needs a Mac. Started by hand, on the Actions page: it publishes nothing.
+name: macOS install file
+
+on:
+  workflow_dispatch:
+
+# It only reads the code.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+          # Has the licences of the standard library, which go into the file.
+          components: rust-docs
+      # The second one is the default, and builds the file.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: |
+            3.14
+            3.11
+      - run: python -m pip install --upgrade pip maturin twine
+      - run: bash scripts/release.sh macos
+      - run: python -m twine check dist/*.whl
+      # The file itself, with the oldest Python that it works on and the newest.
+      - run: |
+          for version in 3.11 3.14; do
+            "python$version" -m venv "$RUNNER_TEMP/$version"
+            python="$RUNNER_TEMP/$version/bin/python"
+            "$python" -m pip install --upgrade pip
+            "$python" -m pip install --group crates/python/pyproject.toml:test
+            "$python" -m pip install --no-index --find-links dist lolusom
+            "$python" -m pytest crates/python/tests
+          done
+      - run: shasum -a 256 dist/*.whl
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*.whl
+          if-no-files-found: error

@@ -3,12 +3,13 @@
 #
 #     bash scripts/release.sh windows      on Windows, in Git Bash
 #     bash scripts/release.sh linux        on Windows or Linux, with ziglang from PyPI, for older systems too
+#     bash scripts/release.sh macos        on a Mac with a chip of Apple: see .github/workflows/macos.yml
 #
 # Needs maturin and python on the PATH, or in MATURIN and PYTHON. More arguments go to maturin.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-system="${1:?windows or linux}"
+system="${1:?windows, linux or macos}"
 shift
 case "$system" in
 windows)
@@ -23,8 +24,16 @@ linux)
     features=(--no-default-features --features pyo3/extension-module)
     options=(--zig --compatibility manylinux_2_28)
     ;;
+macos)
+    target=aarch64-apple-darwin
+    # As for Linux.
+    features=(--no-default-features --features pyo3/extension-module)
+    options=()
+    # The first version for these chips.
+    export MACOSX_DEPLOYMENT_TARGET=11.0
+    ;;
 *)
-    echo "windows or linux, not $system" >&2
+    echo "windows, linux or macos, not $system" >&2
     exit 2
     ;;
 esac
@@ -45,8 +54,8 @@ fi
 package=crates/python
 trap 'rm -f $package/LICENSE-APACHE $package/LICENSE-MIT $package/THIRD-PARTY-LICENCES.txt' EXIT
 cp LICENSE-APACHE LICENSE-MIT "$package/"
-"${PYTHON:-python}" scripts/licences.py "$package/THIRD-PARTY-LICENCES.txt" "$target" "${features[@]}"
+"${PYTHON:-python}" scripts/licences.py "$package/THIRD-PARTY-LICENCES.txt" "$target" ${features[@]+"${features[@]}"}
 
-(cd "$package" && "${MATURIN:-maturin}" build --release --locked --target "$target" "${features[@]}" "${options[@]}" \
+(cd "$package" && "${MATURIN:-maturin}" build --release --locked --target "$target" ${features[@]+"${features[@]}"} ${options[@]+"${options[@]}"} \
     -o ../../dist "$@")
 "${PYTHON:-python}" scripts/check_wheel.py "$system" "$(basename "$HOME")"
