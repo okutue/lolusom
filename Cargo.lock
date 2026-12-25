@@ -1843,7 +1843,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lolusom"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1856,7 +1856,7 @@ dependencies = [
 
 [[package]]
 name = "lolusom-keydiff"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arrow",
  "chrono",
@@ -1870,7 +1870,7 @@ dependencies = [
 
 [[package]]
 name = "lolusom-mask"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arrow",
  "aws-lc-rs",
@@ -1882,7 +1882,7 @@ dependencies = [
 
 [[package]]
 name = "lolusom-profile"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arrow",
  "chrono",
@@ -1897,7 +1897,7 @@ dependencies = [
 
 [[package]]
 name = "lolusom-python"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arrow",
  "chrono",
@@ -1912,7 +1912,7 @@ dependencies = [
 
 [[package]]
 name = "lolusom-relate"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arrow",
  "foldhash",
@@ -1923,7 +1923,7 @@ dependencies = [
 
 [[package]]
 name = "lolusom-sources"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arrow",
  "arrow-odbc",
@@ -1955,7 +1955,7 @@ dependencies = [
 
 [[package]]
 name = "lolusom-text"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arrow",
  "serde_json",

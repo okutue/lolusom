@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT OR Apache-2.0"
@@ -31,7 +31,7 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 rustls-webpki = { version = "0.103", default-features = false }
 # As rustls has it, so that there is one.
 aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc", "prebuilt-nasm"] }
-lolusom-text = { path = "crates/text", version = "0.1.0" }
+lolusom-text = { path = "crates/text", version = "0.2.0" }
 hashbrown = { version = "0.17", default-features = false }
 thiserror = "2"
 

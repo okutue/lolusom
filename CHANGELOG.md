@@ -5,6 +5,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 - `mask`: a table with other values of the same shape, to show its structure and not its values. Equal values stay equal and
   different values stay different, also between tables with the same key, so keys, joins and dependencies stay. It is not
   anonymous: [what it does not hide](docs/usage.md#what-mask-does-not-hide).
