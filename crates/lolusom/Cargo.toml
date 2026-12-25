@@ -19,9 +19,9 @@ sql = ["lolusom-sources/sql"]
 anyhow = "1.0.105"
 chrono.workspace = true
 clap.workspace = true
-lolusom-keydiff = { path = "../keydiff", version = "0.2.0" }
-lolusom-profile = { path = "../profile", version = "0.2.0" }
-lolusom-sources = { path = "../sources", version = "0.2.0", default-features = false }
+lolusom-keydiff = { path = "../keydiff", version = "0.3.0" }
+lolusom-profile = { path = "../profile", version = "0.3.0" }
+lolusom-sources = { path = "../sources", version = "0.3.0", default-features = false }
 serde_json.workspace = true
 
 [lints]

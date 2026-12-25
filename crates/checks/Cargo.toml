@@ -13,7 +13,7 @@ arrow.workspace = true
 chrono.workspace = true
 foldhash.workspace = true
 hashbrown.workspace = true
-lolusom-profile = { path = "../profile", version = "0.2.0" }
+lolusom-profile = { path = "../profile", version = "0.3.0" }
 tempfile.workspace = true
 thiserror.workspace = true
 

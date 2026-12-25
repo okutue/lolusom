@@ -5,6 +5,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 - `check_details`: whether the other columns stay the same on all rows of a key, such as the city of a customer.
 - `check_series`: whether a table of time series has one row for each series and period, as forecasting needs. It finds the frequency, with closed weekdays, month ends
   and time zones, and counts gaps, duplicates and rows on another day or time.

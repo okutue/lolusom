@@ -1,6 +1,6 @@
 # Using lolusom in a data framework
 
-For the people and AI assistants who add lolusom 0.2.0 to a pipeline. It covers Delta tables, Parquet and SQL Server, on
+For the people and AI assistants who add lolusom 0.3.0 to a pipeline. It covers Delta tables, Parquet and SQL Server, on
 Windows, Linux and Microsoft Fabric. Use only the names in this guide: anything else may not exist.
 
 lolusom answers two questions after a load: **did every row arrive, and are the values right?** It compares a source and

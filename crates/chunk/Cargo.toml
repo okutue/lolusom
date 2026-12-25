@@ -13,7 +13,7 @@ arrow.workspace = true
 aws-lc-rs.workspace = true
 hashbrown.workspace = true
 foldhash.workspace = true
-lolusom-keydiff = { path = "../keydiff", version = "0.2.0" }
+lolusom-keydiff = { path = "../keydiff", version = "0.3.0" }
 lolusom-text.workspace = true
 thiserror.workspace = true
 unicode-segmentation.workspace = true

@@ -21,14 +21,14 @@ sql = ["lolusom-sources/sql"]
 [dependencies]
 arrow.workspace = true
 chrono.workspace = true
-lolusom-checks = { path = "../checks", version = "0.2.0" }
-lolusom-chunk = { path = "../chunk", version = "0.2.0" }
-lolusom-json = { path = "../json", version = "0.2.0" }
-lolusom-keydiff = { path = "../keydiff", version = "0.2.0" }
-lolusom-mask = { path = "../mask", version = "0.2.0" }
-lolusom-profile = { path = "../profile", version = "0.2.0" }
-lolusom-relate = { path = "../relate", version = "0.2.0" }
-lolusom-sources = { path = "../sources", version = "0.2.0", default-features = false }
+lolusom-checks = { path = "../checks", version = "0.3.0" }
+lolusom-chunk = { path = "../chunk", version = "0.3.0" }
+lolusom-json = { path = "../json", version = "0.3.0" }
+lolusom-keydiff = { path = "../keydiff", version = "0.3.0" }
+lolusom-mask = { path = "../mask", version = "0.3.0" }
+lolusom-profile = { path = "../profile", version = "0.3.0" }
+lolusom-relate = { path = "../relate", version = "0.3.0" }
+lolusom-sources = { path = "../sources", version = "0.3.0", default-features = false }
 # abi3: one wheel per system works on every Python from 3.11 up.
 pyo3 = { version = "0.30", features = ["abi3-py311", "chrono"] }
 pyo3-arrow = "0.21"
