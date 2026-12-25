@@ -3,8 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
-use arrow::array::{Array, RecordBatchReader};
-use arrow::util::display::{ArrayFormatter, FormatOptions};
+use arrow::array::RecordBatchReader;
 use lolusom_mask::{How, MaskError, Masked, Plan};
 use lolusom_sources::StorageOptions;
 use pyo3::exceptions::PyValueError;
@@ -13,7 +12,7 @@ use pyo3::types::{PyBytes, PyCapsule, PyDict, PyList};
 use pyo3_arrow::PyRecordBatchReader;
 
 use crate::relate::Columns;
-use crate::{Input, LolusomError};
+use crate::{Input, LolusomError, table};
 
 /// The result of `mask`. Gives its rows, once, to whatever takes Arrow data.
 #[pyclass(module = "lolusom", frozen)]
@@ -47,38 +46,7 @@ impl MaskedData {
 
     /// All rows as lists of text, with `None` for a null.
     fn to_lists<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyList>> {
-        let wrong = |error| LolusomError::new_err(format!("source: {error}"));
-        let mut masked = self.take()?;
-        let rows = PyList::empty(py);
-        while let Some(batch) = crate::detach(py, || masked.next())? {
-            let batch = batch.map_err(wrong)?;
-            let options = FormatOptions::default();
-            let columns = batch.columns().iter();
-            let columns = columns.map(|array| ArrayFormatter::try_new(array.as_ref(), &options));
-            let columns = columns.collect::<Result<Vec<_>, _>>().map_err(wrong)?;
-            // A column of only nulls does not say itself that they are.
-            let nulls: Vec<_> = batch
-                .columns()
-                .iter()
-                .map(|array| array.logical_nulls())
-                .collect();
-            for row in 0..batch.num_rows() {
-                let cells = nulls.iter().zip(&columns).map(|(nulls, text)| {
-                    // A date far outside the calendar has no text, but a message that has its number.
-                    let text = || {
-                        text.value(row)
-                            .try_to_string()
-                            .unwrap_or_else(|e| e.to_string())
-                    };
-                    nulls
-                        .as_ref()
-                        .is_none_or(|nulls| nulls.is_valid(row))
-                        .then(text)
-                });
-                rows.append(PyList::new(py, cells.collect::<Vec<_>>())?)?;
-            }
-        }
-        Ok(rows)
+        table::to_lists(py, self.take()?)
     }
 
     fn __repr__(&self) -> String {

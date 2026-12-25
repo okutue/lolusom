@@ -43,6 +43,9 @@ pub(crate) fn text(array: &ArrayRef) -> Result<ArrayRef, ArrowError> {
     if let DataType::Dictionary(_, values) = array.data_type() {
         return text(&cast(array, values)?);
     }
+    if let DataType::RunEndEncoded(_, values) = array.data_type() {
+        return text(&cast(array, values.data_type())?);
+    }
     if needs_own_text(array.data_type()) {
         return cast(&texts(array, true)?, &DataType::Utf8);
     }
@@ -100,10 +103,11 @@ pub(crate) fn text(array: &ArrayRef) -> Result<ArrayRef, ArrowError> {
 
 /// The values of a key column as text. NaN and infinity are no id, but what some tools have for a
 /// number that is missing: they count as null, as in `check_key`.
-pub(crate) fn id(array: &ArrayRef) -> Result<ArrayRef, ArrowError> {
+pub fn id(array: &ArrayRef) -> Result<ArrayRef, ArrowError> {
     let text = text(array)?;
     let kind = match array.data_type() {
         DataType::Dictionary(_, values) => values,
+        DataType::RunEndEncoded(_, values) => values.data_type(),
         kind => kind,
     };
     if !kind.is_floating() {

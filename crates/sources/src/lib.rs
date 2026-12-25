@@ -41,6 +41,7 @@ use arrow::error::ArrowError;
 use parquet::arrow::ProjectionMask;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use parquet::errors::ParquetError;
+use parquet::file::metadata::ParquetMetaData;
 use parquet::file::reader::ChunkReader;
 use parquet::schema::types::SchemaDescriptor;
 use url::Url;
@@ -83,6 +84,31 @@ const BATCH_SIZE: usize = 8192;
 /// once, so a small file with 20 000 columns would take gigabytes.
 fn batch_rows(columns: usize) -> usize {
     (4_000_000 / columns.max(1)).clamp(64, BATCH_SIZE)
+}
+
+/// About how much a batch may take. Several are on their way at a time.
+const BATCH_BYTES: usize = 32 << 20;
+
+/// The same, and fewer if the rows are large, such as those with whole documents.
+fn batch_rows_of(columns: usize, row_bytes: usize) -> usize {
+    (BATCH_BYTES / row_bytes.max(1)).clamp(1, batch_rows(columns))
+}
+
+/// About how many bytes a row has in the part of a Parquet file where they are the largest. `wanted` has the
+/// places of the columns that are read.
+fn row_bytes(parquet: &ParquetMetaData, wanted: impl Fn(usize) -> bool) -> usize {
+    let schema = parquet.file_metadata().schema_descr();
+    let groups = parquet.row_groups().iter().map(|group| {
+        let columns = group.columns().iter().enumerate();
+        let columns = columns.filter(|(leaf, _)| wanted(schema.get_column_root_idx(*leaf)));
+        // A text that is in the file once can be on many rows.
+        let bytes = columns.map(|(_, column)| {
+            let texts = column.unencoded_byte_array_data_bytes().unwrap_or(0);
+            column.uncompressed_size().max(texts)
+        });
+        bytes.sum::<i64>() / group.num_rows().max(1)
+    });
+    usize::try_from(groups.max().unwrap_or(0)).unwrap_or(0)
 }
 
 /// What can go wrong while opening or reading a source.
@@ -378,7 +404,10 @@ where
     R: ChunkReader + 'static,
 {
     let builder = ParquetRecordBatchReaderBuilder::try_new(input)?;
-    let rows = batch_rows(builder.schema().fields().len());
+    let rows = batch_rows_of(
+        builder.schema().fields().len(),
+        row_bytes(builder.metadata(), |_| true),
+    );
     let reader = builder.with_batch_size(rows).build()?;
     Ok(Box::new(reader))
 }

@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 use std::fmt::Display;
-use std::io::{BufReader, Read, Seek, SeekFrom, Write};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::sync::Arc;
 
 use arrow::compute::kernels::cast_utils::string_to_datetime;
@@ -15,7 +15,9 @@ use arrow::csv::reader::Format;
 use arrow::datatypes::{DECIMAL128_MAX_PRECISION, DataType, Field, Schema, TimeUnit};
 use chrono::{Datelike, NaiveDate, Utc};
 
-use crate::{BatchReader, SourceError, batch_rows};
+use lolusom_text::keeps_digits;
+
+use crate::{BatchReader, SourceError, batch_rows_of};
 
 /// A field with this in its metadata has a type that was found by looking at the values.
 pub(crate) const GUESSED: &str = "lolusom.guessed";
@@ -25,6 +27,8 @@ pub(crate) const GUESSED: &str = "lolusom.guessed";
 pub(crate) struct Columns {
     names: Vec<String>,
     seen: Vec<Seen>,
+    /// The average.
+    row_bytes: usize,
 }
 
 impl Columns {
@@ -62,7 +66,9 @@ impl Columns {
         check_header(&names).map_err(Wrong::File)?;
         let mut seen = vec![Seen::default(); names.len()];
         let mut record = csv::ByteRecord::new();
+        let mut rows = 0;
         while reader.read_byte_record(&mut record).map_err(problem)? {
+            rows += 1;
             for (seen, value) in seen.iter_mut().zip(&record) {
                 if value.is_empty() {
                     continue;
@@ -71,7 +77,12 @@ impl Columns {
                 seen.note(text(value, at)?);
             }
         }
-        Ok(Columns { names, seen })
+        let bytes = usize::try_from(reader.position().byte()).unwrap_or(usize::MAX);
+        Ok(Columns {
+            names,
+            seen,
+            row_bytes: bytes / rows.max(1),
+        })
     }
 
     /// The same, with these columns as text, exactly as they are written.
@@ -92,7 +103,7 @@ impl Columns {
         let fields: Vec<Field> = fields.map(|(name, seen)| guessed(name, seen)).collect();
         let reader = ReaderBuilder::new(Arc::new(Schema::new(fields)))
             .with_format(Format::default().with_header(true))
-            .with_batch_size(batch_rows(self.names.len()))
+            .with_batch_size(batch_rows_of(self.names.len(), self.row_bytes))
             .build(BufReader::with_capacity(1 << 16, input))?;
         Ok(Box::new(reader))
     }
@@ -398,70 +409,6 @@ impl Seen {
     }
 }
 
-/// Whether a number, as text, can be a 64-bit floating-point number and back without another
-/// digit. About 16 digits can.
-pub(crate) fn keeps_digits(number: &str) -> bool {
-    if number.len() <= 15 && !number.contains(['e', 'E']) {
-        return true;
-    }
-    let digits = Digits::of(number);
-    let length = digits.clone().count();
-    if length == 0 {
-        return true;
-    }
-    if length > 64 {
-        // More digits than any type here holds.
-        return false;
-    }
-    let Some(float) = number
-        .parse()
-        .ok()
-        .filter(|f: &f64| f.is_finite() && *f != 0.0)
-    else {
-        return false;
-    };
-    // On the stack, since there can be many numbers.
-    let mut text = [0; 64];
-    let mut left = &mut text[..];
-    if write!(left, "{:.*e}", length - 1, float).is_err() {
-        // Also too many, with the point and the exponent.
-        return false;
-    }
-    let unused = left.len();
-    let text = std::str::from_utf8(&text[..64 - unused]).expect("digits");
-    Digits::of(text).eq(digits)
-}
-
-/// The digits of a number that count: without zeros at the start and the end, and without the
-/// exponent.
-#[derive(Clone)]
-struct Digits<'a>(&'a [u8]);
-
-impl Digits<'_> {
-    fn of(number: &str) -> Digits<'_> {
-        let end = number.find(['e', 'E']).unwrap_or(number.len());
-        let bytes = &number.as_bytes()[..end];
-        let counts = |b: &u8| matches!(b, b'1'..=b'9');
-        let start = bytes.iter().position(counts).unwrap_or(end);
-        let end = bytes.iter().rposition(counts).map_or(start, |at| at + 1);
-        Digits(&bytes[start..end])
-    }
-}
-
-impl Iterator for Digits<'_> {
-    type Item = u8;
-
-    fn next(&mut self) -> Option<u8> {
-        loop {
-            let (first, rest) = self.0.split_first()?;
-            self.0 = rest;
-            if first.is_ascii_digit() {
-                return Some(*first);
-            }
-        }
-    }
-}
-
 /// Finds a quote that is not closed. The reader takes all that follows it as one value, and says
 /// nothing.
 pub(crate) struct Quotes {
@@ -634,17 +581,6 @@ mod tests {
         ] {
             assert_eq!(kind(values), expected, "{values:?}");
         }
-    }
-
-    #[test]
-    fn a_number_can_have_any_number_of_digits() {
-        for digits in [30, 59, 64, 65, 80_000] {
-            assert!(
-                !keeps_digits(&format!("1.{}", "7".repeat(digits))),
-                "{digits}"
-            );
-        }
-        assert!(keeps_digits(&format!("1.5{}", "0".repeat(80_000))));
     }
 
     #[test]

@@ -16,14 +16,12 @@ use arrow::array::{
     ArrayRef, BooleanArray, Float64Array, Int64Array, RecordBatch, RecordBatchOptions,
     RecordBatchReader, StringArray,
 };
-use arrow::compute::kernels::cast_utils::string_to_datetime;
 use arrow::compute::{CastOptions, cast_with_options};
 use arrow::datatypes::{DataType, Field, Schema, SchemaRef, TimeUnit};
 use arrow::error::ArrowError;
-use chrono::{NaiveDate, Utc};
+use lolusom_text::{is_date, is_time, keeps_digits};
 use serde_json::{Number, Value};
 
-use crate::csv::keeps_digits;
 use crate::{BatchReader, SourceError, batch_rows};
 
 /// The name of the only column when records are plain values, such as a list of ids.
@@ -158,17 +156,6 @@ impl Seen {
             _ => DataType::Utf8,
         }
     }
-}
-
-/// Exactly `YYYY-MM-DD`.
-fn is_date(text: &str) -> bool {
-    text.len() == 10 && text.parse::<NaiveDate>().is_ok()
-}
-
-/// A date and a time, with or without an offset from UTC.
-fn is_time(text: &str) -> bool {
-    let has_date = text.get(..10).is_some_and(is_date);
-    has_date && text.len() > 10 && string_to_datetime(&Utc, text).is_ok()
 }
 
 /// Reads JSON. A number with more digits than its type can hold becomes text, so that none is

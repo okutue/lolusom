@@ -32,6 +32,8 @@ rustls-webpki = { version = "0.103", default-features = false }
 # As rustls has it, so that there is one.
 aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc", "prebuilt-nasm"] }
 lolusom-text = { path = "crates/text", version = "0.2.0" }
+# Exactly this version: its tables decide where `chunk` cuts, and with that the ids that people keep.
+unicode-segmentation = "=1.14.0"
 hashbrown = { version = "0.17", default-features = false }
 thiserror = "2"
 

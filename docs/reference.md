@@ -414,6 +414,53 @@ It gives a `RelateResult`:
 
 A CSV of 1.44 GB, 5 million rows of 24 columns, took 20 s and 1.3 GB of memory.
 
+### `profile_json(source, column)`
+
+What is in a column of JSON documents. See [What is in a column of JSON?](usage.md#what-is-in-a-column-of-json)
+
+| Option | Default | |
+|---|---|---|
+| `column` | | A column of text, or of bytes that are text |
+| `maps` | none | Paths of objects whose keys are data, such as `"$.prices"` or `["$.prices", "$.lines[*].taxes"]` |
+| `storage_options` | none | Cloud settings |
+
+It gives a `JsonProfile` (**table**: one row per path) with `summary()`, `to_polars()` and `to_pandas()`, and `result["$.lines"]` for one path:
+
+| | |
+|---|---|
+| `rows` | All rows. Of those, `nulls`, `empty` (no text, or only white space) and `invalid` have no document |
+| `invalid_examples` | The first 5: `(row, reason)`, with the row from 0. Never the text itself |
+| `repeated_keys`, `too_deep` | Documents with a key twice in one object, and with more than 20 levels, below which nothing is counted |
+| `paths` | A `JsonPath` for each path, those of one table together |
+| `kinds`, `sampled` | A `JsonKind` for each kind of documents, or of items in an array, and how many rows were looked at for that |
+| `not_found` | Paths of `maps` that are not there: see below |
+
+| `JsonPath` | |
+|---|---|
+| `path` | Such as `$.lines[*].sku`: `[*]` is the items of an array, `.*` the values of an object whose keys are data. Other names than letters, digits and `_` are in quotes: `$."order id"` |
+| `table`, `rows` | What each value would be a row of: `$`, or the last `[*]` or `.*` in the path. And how many rows that has |
+| `missing`, `nulls`, `fill_rate` | Rows without this path, rows with null, and the share of the rows that have a value, from 0.0 to 1.0. Empty text, `{}` and `[]` are values |
+| `types` | How many values of each type, the most common first: see below. With `missing`, they add up to `rows` |
+| `mixed` | Whether there are types that do not go in one column. An integer goes with a number, all kinds of text go together, and null and empty text go with any |
+| `rounded` | Numbers with more digits than a 64-bit float holds, such as an id of 19 digits |
+| `lengths` | Of arrays: the fewest items, the median, what 99% do not exceed, and the most. From 32 on, the middle two are rounded down by up to 1 in 16. In the table they are `shortest`, `median`, `p99` and `longest` |
+
+The types are `boolean`, `integer` (whole, and fits in 64 bits), `number`, `text`, `number text` (`"12.50"`), `json text` (`"[1]"`), `date`
+(`"2026-01-31"`), `time` (a date with a time), `object`, `array`, `null`, `empty text`, `empty object` and `empty array`.
+
+| `JsonKind` | |
+|---|---|
+| `path`, `value` | The path that tells the kind, such as `$.type`, and its value: **a real one, from your data** |
+| `table`, `share` | The table that these rows are in, and the share of its rows, from 0.0 to 1.0 |
+| `paths` | Every path that these rows have, and the share of them that has it |
+| `decided` | The paths that most of these rows have, and rows of some other kinds have not |
+
+`not_found` has the paths of `maps` where no document has an object. A path with `.*` at its end is the values, not the object: write
+`"$.prices"`, not `"$.prices.*"`. If all keys of an object become `.*`, what `maps` says of one of them holds for all.
+
+More than 100 000 different paths are an error, as they are all in memory. That can also happen with a few hundred ids as keys and very many
+fields under each: name that object in `maps`.
+
 ### `messy(path)`
 
 A CSV export with more in it than a header and rows. See [A messy export](usage.md#a-messy-export).
@@ -470,6 +517,32 @@ It gives a `MaskedData`, to pass as a source or target, or to anything that take
 
 Whole numbers come out as `Int64` (or `UInt64`), text as large text, floats as `Float64`. A dictionary or category becomes a
 plain column. The rest of the schema, such as metadata, is left out, as it can hold values.
+
+### `chunk(source, text, key)`
+
+Pieces of long texts for a search index. See [Pieces of text for AI search](usage.md#pieces-of-text-for-ai-search).
+
+| Option | Default | |
+|---|---|---|
+| `text` | | The column with the texts. Bytes must be made text first |
+| `key` | | The column that tells the documents apart, or a list of them. Their order counts for the ids |
+| `size` | 1500 | The most characters in a piece, at least 100 |
+| `keep` | none | Columns to repeat for each piece |
+| `storage_options` | none | Cloud settings |
+
+It gives `Chunks`, to pass as a source or target, or to anything that takes Arrow data. Its rows can be read once:
+
+| | |
+|---|---|
+| `columns` | The names of its columns: the key, `chunk`, `chunk_id`, `start`, `text`, and those in `keep` |
+| `to_lists()` | All rows as lists of text, with `None` for a null |
+
+| Column | |
+|---|---|
+| `chunk` | The number of the piece in its document, from 0 |
+| `chunk_id` | 32 hexadecimal digits, made with SHA-256 from the key, the text of the piece, and how often the document had the same piece before |
+| `start` | How many characters (Unicode code points) are before it. JavaScript and SQL Server count some, such as emoji, as two |
+| `text` | The piece, without white space at its ends |
 
 ### The others
 

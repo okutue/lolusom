@@ -38,8 +38,8 @@ use crate::folder::{self, check_name, is_hidden};
 use crate::multi::{self, Opener};
 use crate::runtime::{self, BlockingReader};
 use crate::{
-    BatchReader, Format, SourceError, StorageOptions, Wanted, api, batch_rows, certificates, delta,
-    mask, open_csv, open_parquet, shown,
+    BatchReader, Format, SourceError, StorageOptions, Wanted, api, batch_rows_of, certificates,
+    delta, mask, open_csv, open_parquet, row_bytes, shown,
 };
 
 /// How many files of a folder to ask for their columns at the same time.
@@ -315,7 +315,9 @@ fn open_remote_parquet(
     let stream = runtime::block_on(async {
         let builder = ParquetRecordBatchStreamBuilder::new(reader).await?;
         let mask = mask(builder.schema(), builder.parquet_schema(), only);
-        let rows = batch_rows(builder.schema().fields().len());
+        let schema = builder.schema();
+        let wanted = |at: usize| only.is_none_or(|only| only.contains(schema.field(at).name()));
+        let rows = batch_rows_of(schema.fields().len(), row_bytes(builder.metadata(), wanted));
         builder.with_projection(mask).with_batch_size(rows).build()
     })?;
     let schema = stream.schema().clone();

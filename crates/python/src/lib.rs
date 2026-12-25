@@ -4,9 +4,11 @@
 
 mod api;
 mod checks;
+mod chunk;
 mod compare;
 mod delta;
 mod drift;
+mod json;
 mod key;
 mod mask;
 mod messy;
@@ -273,6 +275,18 @@ impl Input {
         options: &StorageOptions,
         only: Option<&[String]>,
     ) -> PyResult<BatchReader> {
+        self.open_wanted(py, side, options, Wanted { only, as_text: &[] })
+    }
+
+    /// The same, with some columns of CSV files as they are written.
+    fn open_wanted(
+        self,
+        py: Python<'_>,
+        side: &str,
+        options: &StorageOptions,
+        wanted: Wanted<'_>,
+    ) -> PyResult<BatchReader> {
+        let only = wanted.only;
         let location = match self {
             Input::Location(location) => location,
             Input::Path(path) => path.to_string_lossy().into_owned(),
@@ -297,7 +311,10 @@ impl Input {
             Input::Other(data) => return from_other(data.bind(py), side)?.into_reader(),
         };
         // Opening can mean a slow network call, so let other Python threads run meanwhile.
-        detach(py, || lolusom_sources::open_only(&location, options, only))?.map_err(|e| match e {
+        let opened = detach(py, || {
+            lolusom_sources::open_wanted(&location, options, wanted)
+        })?;
+        opened.map_err(|e| match e {
             // File not found and similar keep their usual Python exception types, and say
             // which file.
             SourceError::Io(io) => {
@@ -352,6 +369,8 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<api::PyApi>()?;
     m.add_class::<compare::SideStats>()?;
     m.add_class::<compare::PyRepairs>()?;
+    m.add_function(wrap_pyfunction!(chunk::chunk, m)?)?;
+    m.add_class::<chunk::PyChunks>()?;
     m.add_function(wrap_pyfunction!(delta::delta, m)?)?;
     m.add_class::<delta::PyDeltaTable>()?;
     m.add_function(wrap_pyfunction!(schema::compare_schemas, m)?)?;
@@ -377,6 +396,10 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(profile::profile, m)?)?;
     m.add_class::<profile::ProfileResult>()?;
     m.add_class::<profile::PyColumnProfile>()?;
+    m.add_function(wrap_pyfunction!(json::profile_json, m)?)?;
+    m.add_class::<json::PyJsonProfile>()?;
+    m.add_class::<json::PyJsonPath>()?;
+    m.add_class::<json::PyJsonKind>()?;
     m.add_function(wrap_pyfunction!(vectors::compare_vectors, m)?)?;
     m.add_function(wrap_pyfunction!(vectors::profile_vectors, m)?)?;
     m.add_class::<vectors::VectorResult>()?;

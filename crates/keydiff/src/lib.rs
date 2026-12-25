@@ -32,6 +32,7 @@ use arrow::datatypes::{Date32Type, Schema};
 use arrow::error::ArrowError;
 use chrono::NaiveDate;
 
+pub use key::id as key_text;
 pub use matching::compare;
 use store::{NO_DAY, Store, hash};
 use values::{ValueColumn, ValueDiff};

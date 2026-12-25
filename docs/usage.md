@@ -656,6 +656,80 @@ column as a key, ask [`check_key`](#is-it-a-key). NaN and infinite numbers are e
 rows of 50 columns take about 2.6 GB on 14 processors, and 0.6 to 1 GB more for each column that is nearly unique. `threads=1` takes
 the least. For larger tables, pass a part of the rows.
 
+## What is in a column of JSON?
+
+Before you make columns of JSON documents, such as events or orders from a web API: which fields are there, of what type, and
+how often?
+
+```python
+found = lolusom.profile_json("C:/lake/bronze/events", "payload", maps="$.prices")
+print(found.summary())
+# 100001 rows: 0 null, 0 empty, 1 not JSON
+#   row 100000: character 2: expected a key in quotes
+# $: 100000 rows
+#   $                   100%  object
+#   $.at                100%  time
+#   $.customer          100%  object
+#   $.customer.id       100%  integer; 99458 have too many digits for a float
+#   $.customer.vat     11.9%  text
+#   $.lines            60.1%  array; 1 to 27 items, median 2, 99% up to 10
+#   $.prices           60.1%  object
+#   $.reason           10.0%  text 6721, empty text 3315
+#   $.type              100%  text
+# $.lines[*]: 153471 rows
+#   $.lines[*]          100%  object
+#   $.lines[*].price    100%  number 153323, text 148; mixed types
+#   $.lines[*].sku      100%  text
+# $.prices.*: 120132 rows
+#   $.prices.*          100%  integer
+# kind $.type = "order", 60.0% of $: $.lines, $.prices
+# kind $.type = "visit", 30.3% of $: none of its own
+# kind $.type = "refund", 9.7% of $: $.reason
+```
+
+What it tells you here:
+
+- **Two or three tables:** one with a row for each document (`$`), one with a row for each line (`$.lines[*]`), and one for the
+  prices. A path belongs to the `table` of which its value would be a row.
+- **Which columns can be empty.** The share is that of the rows of that table. `$.customer.vat` is there for 11.9% of all documents,
+  also if every customer object that has the field fills it. `missing` and `nulls` are counted apart.
+- **What would go wrong.** 148 prices are text, and the customer's id must not become a float.
+- **Three kinds of events** in one column, and which fields belong to each. It looks for a field whose value tells which others are
+  there.
+
+```python
+found["$.lines[*].price"].types             # {'number': 153323, 'text': 148}
+found.to_polars().filter("mixed")           # one row for each path
+found.kinds[2].decided                      # ['$.reason']
+```
+
+The paths work in DuckDB: `json_extract(payload, '$.customer.id')`. Only `.*` is wider there, as DuckDB takes all keys of the object, and
+it cannot find keys that are empty or have a line end or tab in them.
+
+**Keys that are data.** In `{"2026-01-31": 5, "2026-02-01": 7}` the keys are no fields. Keys that are numbers, dates, long ids,
+e-mail addresses or longer than 200 characters become one path, `$.sales.*`, and so do all keys of an object with more than 1000 different ones. It cannot tell
+currencies or country codes from fields: name those objects in `maps`.
+
+**From files.** For JSON lines, or files with one array, let DuckDB read them. For lists and structs, write them as JSON first:
+
+```python
+lolusom.profile_json(duckdb.sql("SELECT json FROM read_ndjson_objects('events/*.jsonl')"), "json")
+lolusom.profile_json(duckdb.sql("SELECT json FROM read_json_objects('orders.json', format='array')"), "json")
+lolusom.profile_json(duckdb.sql("SELECT to_json(lines) AS lines FROM 'orders.parquet'"), "lines")
+```
+
+Good to know:
+
+- Text that is a number in quotes (`"12.50"`), or JSON itself (`"{\"a\": 1}"`), has a type of its own. `007`, `+31` and `1e5` are just text.
+- `kinds` comes from 10 000 different documents, or fewer if they are large: up to 64 MB, without any of over 1 MB. It finds nothing if no field
+  tells the kind, if there are fewer than 10 rows for each kind, or more than 100 kinds. With very few customers, a customer can look like a kind.
+- `NaN`, a comma too many, and half of a character (`"\ud800"`) are not JSON here, though some programs write and read them. The mark that some
+  programs put before a text (a byte order mark) is left out.
+- If a key comes twice in one object, the last one counts, as in Python. DuckDB takes the first. `repeated_keys` counts these documents.
+
+All rows are read. 5 million small documents took 0.5 s, and a million orders of 300 characters as long, with about 100 MB of memory. A single
+very large document takes more: 10 to 45 times its size.
+
 ## Show the structure, not the values
 
 To let a language model or a colleague look at a table without its real values. This is new in 0.2.0.
@@ -730,6 +804,72 @@ confidential, and do not publish it.
   exact up to 9007199254740992.
 - Times with a zone move by whole days in UTC, so across a clock change the local time moves an hour.
 - Tokens stay the same between versions of lolusom, unless the changelog says otherwise.
+
+## Pieces of text for AI search
+
+Search with a language model works on pieces of documents, each with its embedding. `chunk` makes the pieces, and sees to it that a
+small change of a document changes few of them, as every new piece costs an embedding.
+
+```python
+chunks = lolusom.chunk("C:/lake/silver/documents", text="body", key="document_id", keep="title")
+pl.DataFrame(chunks).write_parquet("chunks.parquet")
+```
+
+It has a row for each piece: `document_id`, `chunk` (its number, from 0), `chunk_id`, `start`, `text`, and `title`.
+
+- A piece ends before a Markdown heading or at the end of a paragraph if there is one within reach. If not, then at another empty line, a
+  row of a table or record, a sentence, a line or a word.
+- Titles, with or without `#`, stay with the text below them, questions with their answer, and a line that ends in `:` with its list.
+- `size` is the most characters a piece has, 1500 by default. The average is about two thirds of that. A piece has at least a quarter of
+  it, unless the document is shorter or has very much white space there.
+- `chunk_id` is made of the key and the text of the piece. So it stays the same if the piece moves, or if you change `size` and
+  the same piece comes out. It does not change between versions of lolusom, unless the changelog says so.
+- Anything that changes the text or the key gives new ids: other line ends (`\r\n` for `\n`), accents written in another way, or another order of
+  the columns in `key`. Numbers are the same in any type: `1`, `1.0` and `"1"`.
+- In a CSV file, keys are taken as they are written. So `1.0` is not `1` there, and pandas writes `1.0` for all if one key is missing: use
+  Parquet, or make the column `Int64` first. UUIDs have other ids as bytes than as text.
+- Each piece is exactly `document[start : start + len(text)]`, in characters. In SQL that is `substring(body, start + 1, length(text))`.
+
+**Why not always cut at 1500?** Then one sentence more at the start moves all that follows, and everything is embedded again. Here the
+text itself decides where to cut. In 300 tests with one sentence added to a document of 40 000 characters, which makes about 40 pieces, 1.2
+pieces were new on average and 4 at most. With pieces of one length it is half of them on average, and at worst all. Logs, tables, code
+and Chinese do as well: 1 to 3 on average.
+
+### Every day
+
+```python
+lolusom.check_key(documents, "document_id").assert_match()
+today = pl.DataFrame(lolusom.chunk(documents, "body", "document_id", keep="title")).with_columns(model=pl.lit("model-1"))
+assert today.height                       # nothing today would empty the whole index
+
+repairs = lolusom.compare(today, index, key="chunk_id", values=["title", "model"]).repairs()
+new = today.filter(pl.col("chunk_id").is_in(repairs.insert))
+# embed new["text"] and add those rows, take out repairs.delete, and replace the title of repairs.update
+```
+
+`index` is what is in your index now: an export of it with the columns that you compare, or a table that you keep next to it.
+
+- **Pass all documents.** Those that are not there count as deleted. If you only have the documents that changed, limit `index` to
+  those too.
+- With another `model`, all pieces are in `repairs.update`: embed those again. If you embed the title with the text, do so for those
+  with another title as well.
+- `chunk` and `start` move when something before the piece changes. Compare them only if you keep them in the index.
+- After that, [`compare_vectors`](reference.md#vectors) tells whether any embedding is missing or out of date.
+
+### Good to know
+
+- **Size is in characters, not tokens.** English has about 4 characters per token, code 3, and Chinese about 1. Many models leave
+  out what is too long and say nothing. So count the tokens of a few pieces with your model's own tokenizer, and take a smaller
+  `size` for Chinese or Japanese, or for a model with room for 256 tokens.
+- Pieces do not overlap: that costs more embeddings, and more change with each edit. To show more around a piece you found, take the
+  ones with the `chunk` before and after it.
+- Get the text out of HTML and PDF first. To `chunk`, tags are words.
+- A table that is cut in two does not repeat its header. Thai has no spaces between words, so words can be cut.
+- The result can be read once, like that of `mask`. DuckDB needs `pa.RecordBatchReader.from_stream(chunks)`.
+- Documents that are null or blank have no pieces. A text without a key is an error.
+
+Rows are read, cut and passed on a part at a time: 750 MB of text took 2 s, and 280 MB of memory. Long texts without any spaces, such as
+base64, take 3 s for every 10 MB.
 
 ## Look at a table first
 
@@ -811,7 +951,8 @@ address is tested there with Parquet folders, and with Delta tables only on a co
 ## Handle with care
 
 Reports, `to_polars()`, `summary()` and `result.changed` hold real keys or values from your data, and so does the
-temporary file. Store and share them by the same rules as the tables.
+temporary file. Store and share them by the same rules as the tables. `profile_json` shows the names of fields, which can be personal if
+they are data, and the values that tell the kinds.
 
 ## Not there yet
 
@@ -823,4 +964,4 @@ There is also a separate program, `lolusom`, which is not part of the Python fil
 [build it](../CONTRIBUTING.md#build) with Rust. `lolusom keydiff SOURCE TARGET --key
 order_id --values --check` ends with 0 if both sides match, 1 if they differ, and 2 if it could not run. It does not have
 the versions, repairs, schemas and drift above yet, nor `check_details`,
-`check_series`, `relate` and `mask`.
+`check_series`, `profile_json`, `chunk`, `relate` and `mask`.

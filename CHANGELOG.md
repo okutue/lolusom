@@ -8,6 +8,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - `check_details`: whether the other columns stay the same on all rows of a key, such as the city of a customer.
 - `check_series`: whether a table of time series has one row for each series and period, as forecasting needs. It finds the frequency, with closed weekdays, month ends
   and time zones, and counts gaps, duplicates and rows on another day or time.
+- `profile_json`: what is in a column of JSON documents: every field, its types, on which share of the rows it has a value, how long the
+  lists are, and which kinds of documents there are, such as the types of events.
+- `chunk`: pieces of long texts for AI search, with ids that stay the same as long as the text of the piece does. After a small change
+  of a document, only a few pieces have to be embedded again.
+- Tables with very long texts take far less memory: `mask` took 2.4 GB for 12 000 texts of 100 000 characters, and now takes 260 MB. Files are
+  read with fewer rows at a time if the rows are large.
 - `check_key` has `matches` and `assert_match`, as the other checks have.
 - The guide has recipes for [the other checks of a table](docs/usage.md#checks-of-one-table): rows without a parent, totals that
   add up, and changes over time.

@@ -15,7 +15,7 @@ use arrow::error::ArrowError;
 use parquet::arrow::ProjectionMask;
 use parquet::arrow::arrow_reader::{ArrowReaderMetadata, ParquetRecordBatchReaderBuilder};
 
-use crate::{BatchReader, SourceError, batch_rows};
+use crate::{BatchReader, SourceError, batch_rows_of, row_bytes};
 
 /// Below this many rows, one thread is as fast.
 const FEW_ROWS: i64 = 100_000;
@@ -40,13 +40,16 @@ pub(crate) fn open_parquet_file(
             there.map(|(i, _)| i).collect()
         }
     };
+    let batch_rows = batch_rows_of(
+        wanted.len(),
+        row_bytes(metadata.metadata(), |at| wanted.contains(&at)),
+    );
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     let threads = cores.min(MAX_THREADS).min(wanted.len());
     if threads < 2 || metadata.metadata().file_metadata().num_rows() < FEW_ROWS {
-        let rows = batch_rows(wanted.len());
         let reader = ParquetRecordBatchReaderBuilder::new_with_metadata(file, metadata.clone())
             .with_projection(ProjectionMask::roots(metadata.parquet_schema(), wanted))
-            .with_batch_size(rows)
+            .with_batch_size(batch_rows)
             .build()?;
         return Ok(Box::new(reader));
     }
@@ -63,7 +66,7 @@ pub(crate) fn open_parquet_file(
             ProjectionMask::roots(builder.parquet_schema(), columns.iter().map(|&i| wanted[i]));
         let reader = builder
             .with_projection(mask)
-            .with_batch_size(batch_rows(wanted.len()))
+            .with_batch_size(batch_rows)
             .build()?;
         let (sender, batches) = sync_channel(AHEAD);
         std::thread::Builder::new()

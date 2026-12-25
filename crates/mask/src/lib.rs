@@ -24,6 +24,8 @@ use arrow::error::ArrowError;
 
 pub use rare::{Counts, count};
 
+use lolusom_text::Rounds;
+
 use columns::{Column, allowed, can_be_kept, masked_type};
 use value::RunKey;
 
@@ -32,7 +34,6 @@ pub const SHORTEST_KEY: usize = 16;
 
 /// Rows that are masked in one go, by one thread.
 const ROWS: usize = 8192;
-const MOST_THREADS: usize = 16;
 
 /// What can go wrong. No message has a value of the data in it.
 #[derive(Debug, thiserror::Error)]
@@ -209,7 +210,7 @@ impl Plan {
     /// The rows of the source, masked as they are read.
     pub fn read(self, source: Box<dyn RecordBatchReader + Send>) -> Masked {
         Masked {
-            source,
+            source: Rounds::new(source, ROWS),
             plan: self,
             ready: VecDeque::new(),
             rows: 0,
@@ -284,7 +285,7 @@ fn kind_of(data_type: &DataType) -> String {
 
 /// The masked rows. After an error there are no more.
 pub struct Masked {
-    source: Box<dyn RecordBatchReader + Send>,
+    source: Rounds,
     plan: Plan,
     ready: VecDeque<RecordBatch>,
     rows: u64,
@@ -292,10 +293,11 @@ pub struct Masked {
 }
 
 impl Masked {
-    /// The next batch of the source, by several threads if it is large.
+    /// The next rows of the source, by several threads if there are many.
     fn fill(&mut self) -> Result<(), MaskError> {
         while self.ready.is_empty() && !self.is_done {
-            let Some(batch) = self.source.next().transpose()? else {
+            let round = self.source.take()?;
+            if round.is_empty() {
                 self.is_done = true;
                 return match self.plan.rows {
                     Some(counted) if counted != self.rows => {
@@ -303,56 +305,15 @@ impl Masked {
                     }
                     _ => Ok(()),
                 };
-            };
-            self.rows += batch.num_rows() as u64;
-            let mut parts = vec![batch];
-            // Files give small batches: some of these are done at the same time.
-            let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
-            let threads = threads.min(MOST_THREADS);
-            if parts[0].num_rows() <= ROWS {
-                while parts.len() < threads
-                    && let Some(batch) = self.source.next().transpose()?
-                {
-                    self.rows += batch.num_rows() as u64;
-                    parts.push(batch);
-                }
             }
-            let slices = parts.iter().flat_map(|batch| {
-                let starts = (0..batch.num_rows()).step_by(ROWS);
-                starts.map(|start| batch.slice(start, ROWS.min(batch.num_rows() - start)))
-            });
-            self.waiting(slices.collect(), threads)?;
-        }
-        Ok(())
-    }
-
-    fn waiting(&mut self, slices: Vec<RecordBatch>, threads: usize) -> Result<(), MaskError> {
-        let plan = &self.plan;
-        let work = |part: &[RecordBatch]| {
-            let masked = || {
-                part.iter()
-                    .map(|batch| plan.mask(batch))
-                    .collect::<Result<Vec<_>, _>>()
-            };
-            catch_unwind(AssertUnwindSafe(masked)).unwrap_or(Err(MaskError::Panicked))
-        };
-        let each = slices.len().div_ceil(threads).max(1);
-        if slices.len() <= 1 {
-            self.ready.extend(work(&slices)?);
-            return Ok(());
-        }
-        let masked = std::thread::scope(|scope| {
-            let parts = slices
-                .chunks(each)
-                .map(|part| scope.spawn(move || work(part)));
-            let parts: Vec<_> = parts.collect();
-            let joined = parts
-                .into_iter()
-                .map(|part| part.join().unwrap_or(Err(MaskError::Panicked)));
-            joined.collect::<Vec<_>>()
-        });
-        for part in masked {
-            self.ready.extend(part?);
+            for part in &round {
+                self.rows += part.num_rows() as u64;
+            }
+            let plan = &self.plan;
+            for masked in self.source.work(&round, |part| plan.mask(part)) {
+                self.ready
+                    .push_back(masked.unwrap_or(Err(MaskError::Panicked))?);
+            }
         }
         Ok(())
     }

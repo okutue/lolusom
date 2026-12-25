@@ -33,7 +33,8 @@ result.assert_match()       # stops the pipeline if anything differs
 - **Bounded memory, on one machine.** No cluster, and no need to load both tables into a DataFrame.
 - **Made to be a check.** `assert_match()` in Python, or an exit code on the command line (a separate program), and a report to share. It only
   reads, and two empty sides never pass.
-- **Embeddings too.** Finds the records that were never embedded, or whose vectors have changed.
+- **Embeddings too.** Cuts documents into pieces that stay the same when little changes, and finds the records that were never embedded, or
+  whose vectors have changed.
 
 Counting the keys in both of two Parquet files and listing the missing ones, on a laptop with 16 GB:
 
@@ -59,6 +60,8 @@ lolusom.check_series("sales.parquet", "day", series="store").summary()          
 lolusom.check_key("orders.parquet", "order_id").is_key                                    # exact, at any size
 lolusom.profile(lolusom.messy("export.csv"))                                              # no subtotals, N/A is null
 lolusom.relate("orders.parquet").decides                                                  # customer_id decides name...
+lolusom.profile_json("events.parquet", "payload").summary()                                # fields, types, kinds of events
+lolusom.chunk("documents.parquet", text="body", key="document_id")                        # pieces for AI search
 lolusom.mask("orders.parquet", key=secret)                                                # same structure, other values
 lolusom.profile("orders.parquet")["amount"]                                               # nulls, distinct, quartiles...
 lolusom.compare_profiles(last_week, today).summary()                                      # email: nulls was 1%, now 34%

@@ -1868,6 +1868,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "lolusom-chunk"
+version = "0.2.0"
+dependencies = [
+ "arrow",
+ "aws-lc-rs",
+ "foldhash",
+ "hashbrown",
+ "lolusom-keydiff",
+ "lolusom-text",
+ "thiserror 2.0.21",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "lolusom-json"
+version = "0.2.0"
+dependencies = [
+ "arrow",
+ "foldhash",
+ "hashbrown",
+ "lolusom-text",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "lolusom-keydiff"
 version = "0.2.0"
 dependencies = [
@@ -1890,6 +1916,7 @@ dependencies = [
  "chrono",
  "foldhash",
  "hashbrown",
+ "lolusom-text",
  "thiserror 2.0.21",
 ]
 
@@ -1915,6 +1942,8 @@ dependencies = [
  "arrow",
  "chrono",
  "lolusom-checks",
+ "lolusom-chunk",
+ "lolusom-json",
  "lolusom-keydiff",
  "lolusom-mask",
  "lolusom-profile",
@@ -1949,6 +1978,7 @@ dependencies = [
  "delta_kernel_default_engine",
  "encoding_rs",
  "futures",
+ "lolusom-text",
  "object_store",
  "parquet",
  "percent-encoding",
@@ -1972,6 +2002,7 @@ name = "lolusom-text"
 version = "0.2.0"
 dependencies = [
  "arrow",
+ "chrono",
  "serde_json",
 ]
 

@@ -1,6 +1,6 @@
 [package]
 name = "lolusom-text"
-description = "Text for values of which the usual text can stand for more than one value"
+description = "Text for values of which the usual text can stand for more than one value, and what a text says"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 arrow.workspace = true
+chrono.workspace = true
 serde_json.workspace = true
 
 [lints]

@@ -3,6 +3,10 @@
 //! Arrow's own text for them does not say where a value ends: the list of `a, b` and the list of
 //! `a` and `b` are both `[a, b]`. And bytes that are no text have none at all.
 
+mod parts;
+mod rounds;
+mod written;
+
 use std::fmt::Write;
 use std::ops::Range;
 use std::sync::Arc;
@@ -12,6 +16,10 @@ use arrow::compute::cast;
 use arrow::datatypes::{DataType, Float64Type};
 use arrow::error::ArrowError;
 use arrow::util::display::{ArrayFormatter, FormatOptions};
+
+pub use parts::{bytes_of, parts};
+pub use rounds::Rounds;
+pub use written::{is_date, is_time, keeps_digits};
 
 /// Whether values of this type need [`texts`].
 pub fn needs_own_text(data_type: &DataType) -> bool {

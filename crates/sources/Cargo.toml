@@ -23,6 +23,7 @@ delta_kernel.workspace = true
 delta_kernel_default_engine.workspace = true
 encoding_rs = "0.8"
 futures.workspace = true
+lolusom-text.workspace = true
 object_store.workspace = true
 parquet.workspace = true
 percent-encoding = "2"

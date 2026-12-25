@@ -1,0 +1,22 @@
+[package]
+name = "lolusom-chunk"
+description = "Cuts long texts into pieces for search, so that a small change of a text changes few pieces"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+arrow.workspace = true
+aws-lc-rs.workspace = true
+hashbrown.workspace = true
+foldhash.workspace = true
+lolusom-keydiff = { path = "../keydiff", version = "0.2.0" }
+lolusom-text.workspace = true
+thiserror.workspace = true
+unicode-segmentation.workspace = true
+
+[lints]
+workspace = true

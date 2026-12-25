@@ -1,0 +1,20 @@
+[package]
+name = "lolusom-json"
+description = "What is in JSON documents: their paths, types, how often each is filled, and what kinds there are"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+arrow.workspace = true
+foldhash.workspace = true
+hashbrown.workspace = true
+lolusom-text.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -989,6 +989,164 @@ def mask(
     """
 
 @final
+class Chunks:
+    """The result of `chunk`. Its rows can be read once, by whatever takes Arrow data:
+    `pl.DataFrame(chunks)`, `pa.table(chunks)`."""
+
+    @property
+    def columns(self) -> list[str]: ...
+    def to_lists(self) -> list[list[str | None]]:
+        """All rows as lists of text, with `None` for a null. Needs no other library, but all the
+        memory that Python lists take."""
+    def __arrow_c_stream__(self, requested_schema: object | None = None) -> object: ...
+
+def chunk(
+    source: Input | dict[str, list[str]] | dict[str, list[str | None]],
+    text: str,
+    key: str | list[str],
+    *,
+    size: int = 1500,
+    keep: str | list[str] | None = None,
+    storage_options: dict[str, str] | None = None,
+) -> Chunks:
+    """Cuts long texts into pieces of at most `size` characters, for a search index. After a change of
+    a document, nearly all its pieces and their ids are the same, so only a few are embedded again.
+
+    `text` is the column with the texts, `key` tells the documents apart, and the columns in `keep` are
+    repeated for each piece. The result has a row for each piece: the key, and then
+
+    - `chunk`: its number in the document, from 0
+    - `chunk_id`: made of the key and the text of the piece. It does not change between versions
+    - `start`: how many characters are before it: it is `document[start : start + len(text)]`
+    - `text`
+
+    and the columns of `keep`. A piece ends before a heading or at an empty line if there is one within
+    reach, or else at the end of a sentence, a line or a word. It has at least a quarter of `size`,
+    unless the document is shorter or has very much white space there. Documents without text have no rows. Rows are cut as they are read, a
+    part at a time.
+    """
+
+@final
+class JsonPath:
+    """All values at one path of a `JsonProfile`."""
+
+    @property
+    def path(self) -> str:
+        """Such as `$.lines[*].sku`, as DuckDB takes it. `[*]` stands for the items of an array, and `.*`
+        for all keys of an object whose keys are data, such as ids or dates."""
+    @property
+    def table(self) -> str:
+        """Of what each value would be a row, if this were a column: `$` for the document, or an array
+        such as `$.lines[*]`."""
+    @property
+    def rows(self) -> int:
+        """The rows of that table: documents, or items of all the arrays together."""
+    @property
+    def missing(self) -> int:
+        """Rows without this path. The other rows are the sum of `types`."""
+    @property
+    def nulls(self) -> int: ...
+    @property
+    def fill_rate(self) -> float:
+        """The share of the rows with a value that is not null, from 0.0 to 1.0."""
+    @property
+    def types(self) -> dict[str, int]:
+        """How many values there are of each type, the most common first: `boolean`, `integer`, `number`,
+        `text`, `number text` for `"12.50"`, `json text` for `"{}"`, `date`, `time` (a date with a time),
+        `object`, `array`, `empty text`, `empty object`, `empty array` and `null`."""
+    @property
+    def mixed(self) -> bool:
+        """Whether there are types that do not go in one column, such as numbers and text."""
+    @property
+    def rounded(self) -> int:
+        """Numbers with more digits than a 64-bit float holds, such as ids of 19 digits."""
+    @property
+    def lengths(self) -> tuple[int, int, int, int] | None:
+        """How many items its arrays have: the fewest, the median, what 99% do not exceed, and the most.
+        From 32 on, the two in the middle are rounded down by up to 1 in 16."""
+
+@final
+class JsonKind:
+    """One kind of documents, or of the items of an array."""
+
+    @property
+    def path(self) -> str:
+        """The path whose value tells the kind, such as `$.type`."""
+    @property
+    def table(self) -> str: ...
+    @property
+    def value(self) -> str:
+        """A real value from the data."""
+    @property
+    def share(self) -> float:
+        """Of the rows of that table in the sample, from 0.0 to 1.0."""
+    @property
+    def paths(self) -> dict[str, float]:
+        """Every path with a value on rows of this kind, and the share of those that have it."""
+    @property
+    def decided(self) -> list[str]:
+        """The paths that most rows of this kind have, and rows of some other kinds have not."""
+
+@final
+class JsonProfile:
+    """The result of `profile_json`. Any library that takes Arrow data reads it as a table with one row
+    for each path."""
+
+    @property
+    def rows(self) -> int: ...
+    @property
+    def nulls(self) -> int: ...
+    @property
+    def empty(self) -> int:
+        """Rows with no text, or only white space."""
+    @property
+    def invalid(self) -> int:
+        """Rows with a text that is not JSON. They are left out of the rest."""
+    @property
+    def invalid_examples(self) -> list[tuple[int, str]]:
+        """The first 5 of them: the row, from 0, and what is wrong."""
+    @property
+    def repeated_keys(self) -> int:
+        """Documents with a key twice in one object. The last one counts."""
+    @property
+    def too_deep(self) -> int:
+        """Documents with more than 20 levels. What is below that is not looked at."""
+    @property
+    def paths(self) -> list[JsonPath]:
+        """Those of one table together. `result["$.lines"]` gives one."""
+    @property
+    def kinds(self) -> list[JsonKind]:
+        """Empty if no path tells which others there are."""
+    @property
+    def sampled(self) -> int:
+        """How many rows `kinds` comes from: all, or those of about 10 000 documents."""
+    @property
+    def not_found(self) -> list[str]:
+        """The paths of `maps` where no document has an object."""
+    def summary(self) -> str: ...
+    def to_polars(self) -> polars.DataFrame: ...
+    def to_pandas(self) -> pandas.DataFrame: ...
+    def __getitem__(self, path: str) -> JsonPath: ...
+    def __arrow_c_stream__(self, requested_schema: object | None = None) -> object: ...
+
+def profile_json(
+    source: Input | dict[str, list[str]] | dict[str, list[str | None]],
+    column: str,
+    *,
+    maps: str | list[str] | None = None,
+    storage_options: dict[str, str] | None = None,
+) -> JsonProfile:
+    """What is in a column of JSON documents: every path, its types, how often it has a value, how long
+    its arrays are, and which kinds of documents there are.
+
+    An object whose keys are data, such as ids, dates or e-mail addresses, has one path for all of them,
+    and so has one with more than 1000 different keys. Name others in `maps`, such as
+    `maps=["$.prices"]` for one with currencies as its keys.
+
+    Every document is read. Values of the data are not in the result, except those that tell the kinds.
+    """
+
+@final
 class RelateResult:
     """The result of `relate`."""
 
