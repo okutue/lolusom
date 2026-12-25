@@ -29,6 +29,8 @@ foldhash = "0.2"
 base64 = "0.23"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false }
+# As rustls has it, so that there is one.
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc", "prebuilt-nasm"] }
 lolusom-text = { path = "crates/text", version = "0.1.0" }
 hashbrown = { version = "0.17", default-features = false }
 thiserror = "2"

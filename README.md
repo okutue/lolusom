@@ -57,6 +57,7 @@ lolusom.compare(source, target, key=["order_id", "line_no"], date="order_date").
 lolusom.check_key("orders.parquet", "order_id").is_key                                    # exact, at any size
 lolusom.profile(lolusom.messy("export.csv"))                                              # no subtotals, N/A is null
 lolusom.relate("orders.parquet").decides                                                  # customer_id decides name...
+lolusom.mask("orders.parquet", key=secret)                                                # same structure, other values
 lolusom.profile("orders.parquet")["amount"]                                               # nulls, distinct, quartiles...
 lolusom.compare_profiles(last_week, today).summary()                                      # email: nulls was 1%, now 34%
 lolusom.compare_schemas(source, target).assert_match()                                    # columns and types

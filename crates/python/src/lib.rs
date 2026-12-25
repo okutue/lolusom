@@ -8,6 +8,7 @@ mod compare;
 mod delta;
 mod drift;
 mod key;
+mod mask;
 mod messy;
 mod profile;
 mod relate;
@@ -359,6 +360,8 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(drift::compare_profiles, m)?)?;
     m.add_class::<drift::DriftResult>()?;
     m.add_class::<drift::ProfileChange>()?;
+    m.add_function(wrap_pyfunction!(mask::mask, m)?)?;
+    m.add_class::<mask::MaskedData>()?;
     m.add_function(wrap_pyfunction!(messy::messy, m)?)?;
     m.add_class::<messy::MessyFile>()?;
     m.add_function(wrap_pyfunction!(key::check_key, m)?)?;

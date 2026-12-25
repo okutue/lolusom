@@ -533,6 +533,78 @@ column as a key, ask [`check_key`](#is-it-a-key). NaN and infinite numbers are e
 rows of 50 columns take about 2.6 GB on 14 processors, and 0.6 to 1 GB more for each column that is nearly unique. `threads=1` takes
 the least. For larger tables, pass a part of the rows.
 
+## Show the structure, not the values
+
+To let a language model or a colleague look at a table without its real values. This is new in 0.2.0.
+
+```python
+import secrets
+
+key = secrets.token_hex(32)    # once per hand-over, and the same for tables that must join
+
+orders = lolusom.mask("orders.parquet", key=key, how={"status": "keep", "note": "drop"})
+customers = lolusom.mask("customers.parquet", key=key, same={"id": "customer_id"}, how={"city": "rare"})
+
+orders.how                     # {"order_id": "token", "status": "keep", ...}: look at this first
+pl.DataFrame(orders).write_parquet("orders_masked.parquet")
+```
+
+Equal values stay equal and different values stay different. So counts, keys, joins, and which column decides which, are those
+of the real data: `check_key` and `relate` say the same of both.
+
+### What becomes of a value
+
+| Value | Becomes | |
+|---|---|---|
+| `Acme Ltd`, `ACME  LTD` | `Chiy Ccr`, `CHIY  CCR` | Letters and digits change, by class. Capitals, spaces and punctuation stay |
+| `1234`, as a number or as text | `4054` | As many digits. Zero, the sign and zeros in front stay |
+| `10.50` as a number | `19.40` | As many digits, also after the point. It is no longer more or less than another |
+| `2026-01-31`, `2026-01-31T09:30:00Z` | `2026-02-21`, `2026-02-21T09:30:00Z` | The same 1 to 30 days later for all, in dates, times, and text that is one |
+| Text of 6 words or more or over 200 characters, without a letter or digit (`-`), or with a character that is not common in European languages, such as `ễ`, `½`, Greek or Chinese | `<28 chars, 7 words, #88e4...>` | Only its length, and whether two are the same |
+
+A year or a quantity no longer means anything as a token. If it must, use `"keep"`. A date such as `31.12.2024` that is text
+becomes other digits: cast it first. If the file is a messy export, pass `lolusom.messy(path)`, so that `N/A` is null.
+
+`relate` also sees texts that differ only in capitals or spaces as one, and so do the tokens, but not those that are only a
+length. A text is a date if it is all of `2026-01-31`, with or without a time, in the years 1800 to 2199.
+
+### What mask does not hide
+
+**Masked data is not anonymous.** It keeps the structure of your data, and structure says something. Treat it as
+confidential, and do not publish it.
+
+- **Scaled numbers can be read back.** `"scale"` keeps the spread, but the factor can be worked out from the masked column alone:
+  in a test, 300 prices came back exactly. Only use it for numbers that may be seen.
+- **Dates can be read back.** All move by the same number of days, and weekends, month ends, a date such as 1900-01-01, or the newest
+  date show how many. The time of day does not change. Drop dates of birth if they are secret.
+- **Not masked:** the names of columns, true/false columns, columns with `"keep"`, zeros, nulls and empty text, punctuation and
+  signs such as `€`, the letters ß, ı and İ, NaN and infinity, the smallest `Int64`, and dates outside the years 1 to 8999, or in
+  nanoseconds outside 1678 to 2261. Drop a yes/no column that is itself sensitive.
+- **A code that looks like a date**, such as `2026-10-05`, is taken for one, and moves only some days.
+- **Errors of the source** are passed on as they are, and can have a real value in them, also of a column that is dropped.
+- **Length and shape stay:** capitals, spaces, punctuation, and how many digits an amount has. In a known list, such as countries or
+  illnesses, that is often enough to recognise a value, and so it is for an unusual name.
+- **How often a value occurs** stays. In a column with few different values, the commonest is easy to guess.
+- **The order of the rows** stays. In a table sorted by a number that runs 1, 2, 3, the row is the number. Shuffle it first.
+- **Combinations stay.** Somebody who knows a few facts about one row may find it, and then knows its tokens everywhere.
+- **Rare values** are only hidden in columns with `"rare"`, which counts rows, not persons. It sees `Acme` and `ACME ` as one.
+- **The key opens everything.** With it, tokens can be turned back. Never make it from words, keep it as you keep a password, never send
+  it along, and use a new one for each hand-over. Without `key` a random one is used and forgotten: the safest, if no other table
+  has to join.
+- A short token can by chance be a real value, even its own. That says nothing about the row.
+
+### Joins and types
+
+- Two tables join only with the same key and the same column name, to the letter. For other names, use `same`.
+- An id has one token as an integer, a decimal, a float (as pandas makes it if one is missing) and as text. A number with places,
+  such as `10.50`, has one in every type of number, but as text it is a text.
+- `"rare"` breaks keys, joins and dependencies of that column. Net plus tax is no longer gross.
+- Up to 27 letters, 38 digits or 15 bytes, two values never get the same token. For longer ones it is as good as impossible.
+  A float holds 15 digits: with more, two can get the same token, or another than the same number as a decimal. Whole numbers are
+  exact up to 9007199254740992.
+- Times with a zone move by whole days in UTC, so across a clock change the local time moves an hour.
+- Tokens stay the same between versions of lolusom, unless the changelog says otherwise.
+
 ## Look at a table first
 
 ```python

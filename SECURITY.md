@@ -25,6 +25,8 @@ fast.
   only read. A Delta table can name Parquet files outside its own folder, and these are read too.
 - **Results hold real values** from your data: reports, CSV files, saved profiles, and error messages too. Share them by the same rules.
   In a CSV file, a value that starts with `=` is one, and a spreadsheet program may run it as a formula.
+- **Masked data is not anonymous**, and whoever has the key of `mask` can turn it back. See
+  [what mask does not hide](docs/usage.md#what-mask-does-not-hide).
 - **Temporary files are not encrypted.** They are in the usual folder for these, and are deleted at the end. If the program is
   killed, copies of CSV files from cloud storage can stay behind.
 - **A very large or damaged file** from someone else can use much memory and time. Set limits around the program if you read files

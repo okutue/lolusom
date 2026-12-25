@@ -751,6 +751,46 @@ def messy(
     """
 
 @final
+class MaskedData:
+    """The result of `mask`. Its rows can be read once: pass it to anything that takes Arrow data, such
+    as `polars.DataFrame(masked)`."""
+
+    @property
+    def how(self) -> dict[str, Literal["token", "rare", "scale", "shift", "keep", "drop"]]:
+        """What is done with each column of the source, also with those you did not name."""
+    def __arrow_c_stream__(self, requested_schema: object | None = None) -> object: ...
+
+def mask(
+    source: Input,
+    *,
+    key: str | bytes | None = None,
+    how: dict[str, Literal["token", "rare", "scale", "shift", "keep", "drop"]] | None = None,
+    same: dict[str, str] | None = None,
+    storage_options: dict[str, str] | None = None,
+) -> MaskedData:
+    """The source with other values of the same shape. Equal values stay equal and different values
+    stay different, so counts, keys, joins and dependencies are those of the real data. This is not
+    anonymous: read what it does not hide in docs/usage.md.
+
+    `key` is a secret of at least 16 bytes, such as `secrets.token_hex(32)`: whoever has it can turn
+    the values back. Tables only join if they have the same `key`, and the columns the same name.
+    `same={"id": "customer_id"}` masks `id` as if it were called `customer_id`. Without `key`, a new
+    one is used and forgotten.
+
+    `how` is for the columns that are not to have the default of their type:
+
+    - `"token"`: other letters and digits, for text, numbers and bytes. Free text only keeps its length
+    - `"rare"`: the same, but `~rare~` for a text on fewer than 5 rows. Reads the source twice
+    - `"scale"`: a number times one factor per column, which can be worked out from the result
+    - `"shift"`: a date or time 1 to 30 days later, as many for all
+    - `"keep"`: the real values, as for true/false columns
+    - `"drop"`: leaves the column out
+
+    A list, a struct or a time of day has no default: that is an error until you choose. Rows are masked
+    as they are read, a part at a time.
+    """
+
+@final
 class RelateResult:
     """The result of `relate`."""
 

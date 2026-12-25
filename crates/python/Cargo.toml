@@ -22,6 +22,7 @@ sql = ["lolusom-sources/sql"]
 arrow.workspace = true
 chrono.workspace = true
 lolusom-keydiff = { path = "../keydiff", version = "0.1.0" }
+lolusom-mask = { path = "../mask", version = "0.1.0" }
 lolusom-profile = { path = "../profile", version = "0.1.0" }
 lolusom-relate = { path = "../relate", version = "0.1.0" }
 lolusom-sources = { path = "../sources", version = "0.1.0", default-features = false }

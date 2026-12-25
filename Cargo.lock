@@ -1869,6 +1869,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lolusom-mask"
+version = "0.1.0"
+dependencies = [
+ "arrow",
+ "aws-lc-rs",
+ "chrono",
+ "foldhash",
+ "hashbrown",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "lolusom-profile"
 version = "0.1.0"
 dependencies = [
@@ -1890,6 +1902,7 @@ dependencies = [
  "arrow",
  "chrono",
  "lolusom-keydiff",
+ "lolusom-mask",
  "lolusom-profile",
  "lolusom-relate",
  "lolusom-sources",

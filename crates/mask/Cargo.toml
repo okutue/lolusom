@@ -1,0 +1,20 @@
+[package]
+name = "lolusom-mask"
+description = "Replaces the values of a table by others of the same shape: equal stays equal, and different stays different"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+arrow.workspace = true
+aws-lc-rs.workspace = true
+chrono.workspace = true
+foldhash.workspace = true
+hashbrown.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

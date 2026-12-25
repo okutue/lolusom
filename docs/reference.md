@@ -374,6 +374,40 @@ It gives a `MessyFile`, to pass as a source or target, or to anything that takes
 | `too_long_rows` | Rows with more cells than there are columns. What is over is cut off |
 | `to_lists()` | All rows as lists of text |
 
+### `mask(source)`
+
+The source with other values of the same shape. See
+[Show the structure, not the values](usage.md#show-the-structure-not-the-values), and above all
+[what it does not hide](usage.md#what-mask-does-not-hide).
+
+| Option | Default | |
+|---|---|---|
+| `key` | a new one, forgotten after | A secret of at least 16 bytes: `secrets.token_hex(32)`. Tables that must join need the same |
+| `how` | by type | What to do with a column: see below |
+| `same` | none | `{"id": "customer_id"}` masks `id` as if it were called `customer_id`, so that the two join |
+| `storage_options` | none | Cloud settings |
+
+| `how` | For | Becomes |
+|---|---|---|
+| `"token"` | Text, numbers, bytes: the default | Other letters and digits in the same places. See [the rules](usage.md#what-becomes-of-a-value) |
+| `"rare"` | Text | The same, but `~rare~` for a value on fewer than 5 rows. The source is read twice, one after the other, and may have 10 million different values |
+| `"scale"` | Numbers | Times one factor per column, from 1.25 to 4. **This can be worked out from the result** |
+| `"shift"` | Dates and times: the default | 1 to 30 days later, as many for all tables with this key |
+| `"keep"` | All but lists and structs. The default for true/false | The real value |
+| `"drop"` | All | The column is left out |
+
+Lists, structs, times of day, durations and decimals of more than 38 digits have no default: they are an error until `how` says
+what to do.
+
+It gives a `MaskedData`, to pass as a source or target, or to anything that takes Arrow data. Its rows can be read once:
+
+| | |
+|---|---|
+| `how` | What is done with each column, also with those you did not name. Look at it before you hand anything over |
+
+Whole numbers come out as `Int64` (or `UInt64`), text as large text, floats as `Float64`. A dictionary or category becomes a
+plain column. The rest of the schema, such as metadata, is left out, as it can hold values.
+
 ### The others
 
 | Function | Options | Result |
